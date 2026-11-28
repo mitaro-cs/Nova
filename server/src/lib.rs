@@ -316,6 +316,7 @@ pub async fn start(opts: Options, host: Arc<dyn host::Host>) -> anyhow::Result<R
     tasks.push(tokio::spawn(names::warm_directors(app.clone())));
     tasks.push(tokio::spawn(discover::shrink_posters(app.clone())));
     tasks.push(tokio::spawn(rooms::janitor(app.clone())));
+    tasks.push(tokio::spawn(api::sample_load(app.clone())));
     tasks.push(tokio::spawn(api::backfill_link_thumbs(app.clone())));
     tasks.push(tokio::spawn(ruwiki::backfill(app.clone())));
     // Жанры, сохранённые раньше по-английски или описательно (Викиданные), - к общему русскому списку.

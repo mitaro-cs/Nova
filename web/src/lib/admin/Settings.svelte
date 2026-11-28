@@ -107,8 +107,7 @@
   {#if error}<p class="error">{error}</p>{/if}
 
   {#if has('site')}<section class="card pane">
-    <h3>Сайт и регистрация</h3>
-    <p class="muted small">Язык интерфейса и описаний — русский. Оригинальные имена сохраняются в метаданных.</p>
+    <h3>Регистрация</h3>
     <form class="line" onsubmit={(e) => (e.preventDefault(), save({ siteName: s!.siteName }))}>
       <label class="field grow"><span>Название</span><input class="input" bind:value={s.siteName} maxlength="60" /></label>
       <button class="btn">Сохранить</button>
@@ -126,11 +125,10 @@
         ]}
       />
     </label>
-    <label class="check">
-      <input type="checkbox" checked={s.downloads} onchange={(e) => save({ downloads: (e.target as HTMLInputElement).checked })} />
-      Кнопка «Скачать» у фильмов
+    <label class="srow">
+      <span><b>Кнопка «Скачать» у фильмов</b><small>Выключено - кнопки нет. Совсем запретить сохранить фильм нельзя: браузер получает видео целиком, пока его смотрят.</small></span>
+      <input type="checkbox" role="switch" class="tg" checked={s.downloads} onchange={(e) => save({ downloads: (e.target as HTMLInputElement).checked })} />
     </label>
-    <p class="muted hint">Выключено - кнопки нет. Совсем запретить сохранить фильм нельзя: браузер получает видео целиком, пока его смотрят.</p>
     <form class="line" onsubmit={(e) => { e.preventDefault(); const n = Number(seatsInput); if (Number.isInteger(n) && n >= 0) save({ betaSeats: n }, n ? `Мест в бете: ${n}` : 'Лимит мест снят'); else error = 'Мест - целое число от 0'; }}>
       <label class="field grow"><span>Мест в бете</span><input class="input" bind:value={seatsInput} inputmode="numeric" pattern="[0-9]*" aria-describedby="seats-hint" /></label>
       <button class="btn">Сохранить</button>
@@ -247,14 +245,10 @@
 
   {#if has('security')}<section class="card pane">
     <h3>Безопасность</h3>
-    <label class="check">
-      <input type="checkbox" checked={s.manageRemote} disabled={!session.me?.window} onchange={(e) => save({ manageRemote: (e.target as HTMLInputElement).checked })} />
-      «Управление» не только в окне приложения
+    <label class="srow">
+      <span><b>Управлять не только с этого компьютера</b><small>Выключено - «Управление» открывается только в окне приложения. Включено - и с телефона, но только у тех, у кого в профиле включён вход в два шага.{#if !session.me?.window} Менять можно только в окне приложения.{/if}</small></span>
+      <input type="checkbox" role="switch" class="tg" checked={s.manageRemote} disabled={!session.me?.window} onchange={(e) => save({ manageRemote: (e.target as HTMLInputElement).checked })} />
     </label>
-    <p class="muted hint">
-      Выключено - управлять можно только здесь, на этом компьютере. Включено - и с телефона, но только тем, у кого в профиле включён вход в два шага.
-      {#if !session.me?.window}Менять можно только в окне приложения.{/if}
-    </p>
   </section>
   {/if}
 {/if}
@@ -285,12 +279,14 @@
   .grow {
     flex: 1 1 220px;
   }
-  .check {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 14px;
-  }
+  .srow { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .srow > span { display: grid; gap: 2px; min-width: 0; }
+  .srow small { color: var(--muted); font-size: 13px; }
+  .tg { appearance: none; flex: none; position: relative; width: 50px; height: 30px; margin: 0; border-radius: 99px; background: #3a3a3c; cursor: pointer; transition: background 0.2s; }
+  .tg::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.25s var(--ease); }
+  .tg:checked { background: var(--ok); }
+  .tg:checked::after { transform: translateX(20px); }
+  .tg:disabled { opacity: 0.5; cursor: default; }
   .providers {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

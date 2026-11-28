@@ -1,48 +1,62 @@
 import type { IconName } from '$lib/ui/icons';
 
-// «Управление» A1 «Зал» (выбор владельца 27.11): пять разделов вместо одиннадцати пунктов, у каждого - вкладки.
-// Адрес: `?tab=<раздел>&sub=<вкладка>`. Прежние адреса (`?tab=folders`, `?tab=settings`…) ведут на новые места,
-// `?tab=setup` - мастер первой настройки (в панели его нет, вход - со Сводки).
-export interface Sub {
+// «Управление» (28.11, выбор владельца): главное - «Монтажный стол» (день Nova таймлайном), отдельно - «Разговор» с Nova,
+// всё остальное - «Настройки» одним списком, как в телефоне. Адрес: `?tab=desk|talk|settings|setup`, у настроек `&page=<пункт>`.
+// Прежние адреса (`?tab=folders`, `?tab=viewers&sub=signup`, `?tab=wishes`…) ведут на нужный пункт настроек.
+export type View = 'desk' | 'talk' | 'settings' | 'setup';
+
+export interface Page {
   id: string;
   label: string;
-}
-export interface Section {
-  id: string;
-  label: string;
+  /** Одна фраза: что здесь меняется - простыми словами. */
   hint: string;
   icon: IconName;
-  subs: Sub[];
+  group: string;
 }
 
-export const SECTIONS: Section[] = [
-  { id: 'summary', label: 'Сводка', hint: 'Эфир и что требует внимания', icon: 'pulse', subs: [{ id: 'now', label: 'Сейчас' }, { id: 'stats', label: 'Показатели' }, { id: 'map', label: 'Карта дома' }] },
-  { id: 'viewers', label: 'Зрители', hint: 'Места беты, приглашения, права', icon: 'users', subs: [{ id: 'people', label: 'Все' }, { id: 'signup', label: 'Регистрация' }, { id: 'logins', label: 'Входы' }] },
-  { id: 'library', label: 'Библиотека', hint: 'Фильмы, папки, просьбы, витрина', icon: 'film', subs: [{ id: 'catalog', label: 'Фильмы' }, { id: 'folders', label: 'Папки' }, { id: 'wishes', label: 'Просьбы' }, { id: 'showcase', label: 'Витрина' }] },
-  { id: 'sources', label: 'Источники', hint: 'Откуда видео и описания', icon: 'globe', subs: [{ id: 'video', label: 'Видео' }, { id: 'meta', label: 'Описания' }] },
-  { id: 'system', label: 'Система', hint: 'Сервер, интернет, обновления', icon: 'sliders', subs: [{ id: 'server', label: 'Сервер' }, { id: 'net', label: 'Интернет' }, { id: 'security', label: 'Безопасность' }, { id: 'update', label: 'Обновления' }] },
+export const PAGES: Page[] = [
+  { id: 'folders', label: 'Фильмы и папки', hint: 'Откуда Nova берёт фильмы: папки на этом компьютере и загрузка файлов', icon: 'folder', group: 'Фильмы' },
+  { id: 'catalog', label: 'Все фильмы', hint: 'Названия, описания, постеры и файлы каждого фильма', icon: 'film', group: 'Фильмы' },
+  { id: 'wishes', label: 'Просьбы зрителей', hint: 'Какие фильмы зрители просят добавить', icon: 'flag', group: 'Фильмы' },
+  { id: 'showcase', label: 'Тема недели', hint: 'Подборка, которая открывает главную страницу', icon: 'sparkle', group: 'Фильмы' },
+  { id: 'people', label: 'Зрители', hint: 'Кто смотрит Nova: доступ, роль, пароль, приглашения', icon: 'users', group: 'Люди' },
+  { id: 'signup', label: 'Регистрация и места', hint: 'Кто может зарегистрироваться сам и сколько мест в бете', icon: 'user', group: 'Люди' },
+  { id: 'logins', label: 'Журнал входов', hint: 'Кто и когда входил, неверные пароли', icon: 'eye', group: 'Люди' },
+  { id: 'video', label: 'Видео по ссылке', hint: 'Сайты, с которых Nova берёт видео, и их состояние', icon: 'link', group: 'Видео' },
+  { id: 'meta', label: 'Описания и постеры', hint: 'Откуда берутся описания, рейтинги, актёры и картинки', icon: 'image', group: 'Видео' },
+  { id: 'player', label: 'Плеер и перекодирование', hint: 'ffmpeg и ночной режим - чтобы видео играло и компьютер не шумел', icon: 'play', group: 'Видео' },
+  { id: 'net', label: 'Доступ из интернета', hint: 'Адрес, по которому зрители заходят не из дома', icon: 'globe', group: 'Сервер' },
+  { id: 'security', label: 'Безопасность и почта', hint: 'Управление с телефона, вход в два шага, письма для сброса пароля', icon: 'lock', group: 'Сервер' },
+  { id: 'upkeep', label: 'Обслуживание', hint: 'Нагрузка, копия базы, очистка кэша видео', icon: 'sliders', group: 'Сервер' },
+  { id: 'stats', label: 'Статистика', hint: 'Сколько смотрят, что популярно, чем занят диск', icon: 'pulse', group: 'Сервер' },
+  { id: 'update', label: 'Обновление', hint: 'Версия Nova и установка новой', icon: 'download', group: 'Сервер' },
 ];
 
-const LEGACY: Record<string, [string, string]> = {
-  pult: ['summary', 'now'],
-  overview: ['summary', 'stats'],
-  map: ['summary', 'map'],
-  people: ['viewers', 'people'],
-  catalog: ['library', 'catalog'],
-  folders: ['library', 'folders'],
-  wishes: ['library', 'wishes'],
-  access: ['system', 'net'],
-  settings: ['system', 'server'],
-  version: ['system', 'update'],
+/** Прежние разделы и вкладки → пункт настроек (или стол). */
+const LEGACY: Record<string, string> = {
+  // пункты прошлых «Управлений»
+  folders: 'folders', catalog: 'catalog', wishes: 'wishes', showcase: 'showcase', people: 'people', signup: 'signup', logins: 'logins',
+  video: 'video', meta: 'meta', access: 'net', net: 'net', security: 'security', version: 'update', update: 'update', overview: 'stats',
+  stats: 'stats', settings: 'upkeep', server: 'upkeep',
 };
+const SECTION_DEFAULT: Record<string, string> = { viewers: 'people', library: 'folders', sources: 'video', system: 'upkeep' };
 
-/** Раздел и вкладка по адресу; `setup` - мастер. */
-export function resolve(tab: string | null, sub: string | null): { section: string; sub: string } {
-  if (tab === 'setup') return { section: 'setup', sub: '' };
-  const legacy = tab ? LEGACY[tab] : undefined;
-  if (legacy) return { section: legacy[0], sub: sub && SECTIONS.find((s) => s.id === legacy[0])?.subs.some((x) => x.id === sub) ? sub : legacy[1] };
-  const s = SECTIONS.find((x) => x.id === tab) ?? SECTIONS[0];
-  return { section: s.id, sub: s.subs.find((x) => x.id === sub)?.id ?? s.subs[0].id };
+export function resolve(tab: string | null, sub: string | null, page: string | null = null): { view: View; page: string | null } {
+  if (tab === 'setup') return { view: 'setup', page: null };
+  if (tab === 'talk') return { view: 'talk', page: null };
+  if (tab === 'settings') return { view: 'settings', page: PAGES.some((p) => p.id === page) ? page : null };
+  if (tab === 'summary' || tab === 'pult' || tab === 'map') {
+    return sub === 'stats' ? { view: 'settings', page: 'stats' } : { view: 'desk', page: null };
+  }
+  if (tab && SECTION_DEFAULT[tab]) return { view: 'settings', page: (sub && LEGACY[sub]) || SECTION_DEFAULT[tab] };
+  if (tab && LEGACY[tab]) return { view: 'settings', page: LEGACY[tab] };
+  return { view: 'desk', page: null };
 }
 
-export const href = (section: string, sub?: string) => `?tab=${section}${sub ? `&sub=${sub}` : ''}`;
+export const settingsHref = (page?: string) => `?tab=settings${page ? `&page=${page}` : ''}`;
+export const VIEWS: { id: View; label: string; icon: IconName }[] = [
+  { id: 'desk', label: 'Монтажный стол', icon: 'film' },
+  { id: 'talk', label: 'Разговор', icon: 'send' },
+  { id: 'settings', label: 'Настройки', icon: 'sliders' },
+];
+export const viewHref = (v: View) => (v === 'desk' ? '?tab=desk' : `?tab=${v}`);

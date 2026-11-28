@@ -81,7 +81,7 @@
     { href: '/people', icon: 'users', label: 'Друзья', hint: 'Найти и позвать', count: unseen.requests },
     { href: '/my', icon: 'grid', label: 'Подборки', hint: 'Отметки и общие подборки' },
     { act: () => window.dispatchEvent(new Event('nova-room-link')), icon: 'party', label: 'Создать комнату', hint: 'Смотреть вместе' },
-    ...(session.me?.manage ? [{ href: '/admin', icon: 'sliders' as IconName, label: 'Управление', hint: 'Карта дома и настройки' }] : []),
+    ...(session.me?.manage ? [{ href: '/admin', icon: 'sliders' as IconName, label: 'Управление', hint: 'Монтажный стол и настройки' }] : []),
     { act: () => window.dispatchEvent(new Event('nova-tour')), icon: 'sparkle', label: 'Экскурсия', hint: 'Показать, что где' },
     ...(!session.me?.window ? [{ act: logout, icon: 'logout' as IconName, label: 'Выйти', hint: 'Из этого браузера', out: true }] : []),
   ]);

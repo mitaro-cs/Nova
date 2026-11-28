@@ -5,6 +5,8 @@ mod activity;
 mod admin;
 mod catalog;
 mod catalog_import;
+mod desk;
+pub use desk::sample_load;
 mod diag;
 mod discover;
 pub(crate) mod links;
@@ -196,6 +198,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/admin/status", get(admin::status))
         .route("/api/admin/health", get(admin::health))
         .route("/api/admin/metrics", get(stats::metrics))
+        .route("/api/admin/day", get(desk::day))
+        .route("/api/admin/watched-by", get(desk::watched_by))
         .route("/api/admin/cache/clear", post(stats::clear_cache))
         .route("/api/admin/backup", post(stats::backup))
         .route("/api/diag/client", post(diag::client))

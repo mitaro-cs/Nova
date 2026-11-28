@@ -7,7 +7,7 @@ test('ночной режим: диагностика подсветки, вос
     const body=route.request().postDataJSON(); actions.push(body);
     return route.fulfill({json:body.action==='probe'?{ok:true,supported:2}:body.action==='restore'?{ok:true,changed:2}:{ok:true,displayScheduled:true,lights:{ok:true,changed:2}}});
   });
-  await page.goto(url('/admin?tab=settings'));
+  await page.goto(url('/admin?tab=settings&page=player'));
   const region=page.getByRole('region',{name:'Ночной режим хоста'});
   await expect(region).toBeVisible();
   await region.getByRole('button',{name:'Проверить подсветку MSI'}).click();
@@ -24,7 +24,7 @@ test('ночной режим: диагностика подсветки, вос
 
 test('ошибка Mystic Light показана честно, экран доступен отдельно', async ({page}) => {
   await page.route('**/api/host/night', route => route.fulfill({json:{ok:false,error:'Mystic Light не ответил'}}));
-  await page.goto(url('/admin?tab=settings'));
+  await page.goto(url('/admin?tab=settings&page=player'));
   const region=page.getByRole('region',{name:'Ночной режим хоста'});
   await region.getByRole('button',{name:'Проверить подсветку MSI'}).click();
   await expect(region.getByRole('alert')).toHaveText('Mystic Light не ответил');

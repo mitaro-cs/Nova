@@ -85,3 +85,31 @@ export interface Metrics {
   /** Сколько копий базы лежит в папке `backups`. */
   backups: number;
 }
+
+/** `GET /api/admin/day`: день «Монтажного стола». */
+export interface DayClip {
+  from: number;
+  to: number;
+  title: string;
+  /** «1 сезон, 2 серия» или null. */
+  label: string | null;
+  backdrop: string | null;
+  poster: string | null;
+  href: string | null;
+}
+export interface DayEvent {
+  at: number;
+  kind: 'signup' | 'wish' | 'login' | 'added' | 'backup' | 'error' | string;
+  text: string;
+  href: string | null;
+  level: 'info' | 'warn' | 'bad';
+}
+export interface Day {
+  from: number;
+  to: number;
+  now: number;
+  viewers: { person: { id: number; name: string; avatar: number; photo: string | null }; clips: DayClip[] }[];
+  /** [мс Unix, загрузка процессора %] раз в 5 минут. */
+  load: [number, number][];
+  events: DayEvent[];
+}

@@ -6,30 +6,26 @@
   import type { IconName } from '$lib/ui/icons';
   import Modal from '$lib/ui/Modal.svelte';
   import { toast } from '$lib/ui/toast.svelte';
-  import { href, SECTIONS } from './nav';
+  import { PAGES, settingsHref } from './nav';
 
   // Поиск по «Управлению» (Ctrl K): любой раздел, настройка, действие или зритель за два нажатия, стрелками и Enter.
   let { open = $bindable(false), reload }: { open: boolean; reload: () => void } = $props();
 
-  interface Item { group: 'Действия' | 'Настройки' | 'Разделы' | 'Зрители'; title: string; note: string; words?: string; icon?: IconName; to?: string; act?: 'backup'; avatar?: number }
-  const SETTINGS: [string, string, string, string][] = [
-    ['Регистрация и места беты', 'viewers', 'signup', 'мест лимит бета открыть закрыть приглашения'],
-    ['Журнал входов', 'viewers', 'logins', 'вход пароль неверный'],
-    ['Тема недели', 'library', 'showcase', 'витрина главная'],
-    ['Видео по ссылке и свои сайты', 'sources', 'video', 'rutube vk сайт lordfilm источник'],
-    ['Описания и постеры: IMDb, TMDB, Кинопоиск', 'sources', 'meta', 'ключ tmdb кинопоиск imdb описание'],
-    ['ffmpeg и ночной режим', 'system', 'server', 'ffmpeg ночь нагрузка кэш копия'],
-    ['Адрес для зрителей', 'system', 'net', 'cloudpub интернет доступ адрес домашняя сеть'],
-    ['Почта и безопасность', 'system', 'security', 'почта smtp два шага управлять из интернета'],
-    ['Обновить Nova', 'system', 'update', 'версия обновление'],
-  ];
+  interface Item { group: 'Действия' | 'Настройки' | 'Зрители'; title: string; note: string; words?: string; icon?: IconName; to?: string; act?: 'backup'; avatar?: number }
+  // Слова, по которым находится пункт настроек, кроме его названия и пояснения.
+  const WORDS: Record<string, string> = {
+    signup: 'мест лимит бета открыть закрыть приглашения', logins: 'вход пароль неверный', showcase: 'витрина главная',
+    video: 'rutube vk сайт lordfilm источник', meta: 'ключ tmdb кинопоиск imdb описание', player: 'ffmpeg ночь нагрузка',
+    net: 'cloudpub интернет доступ адрес домашняя сеть', security: 'почта smtp два шага управлять из интернета', update: 'версия обновление',
+    upkeep: 'копия база кэш бэкап', folders: 'папка загрузить добавить', people: 'зритель пригласить роль пароль',
+  };
   const base: Item[] = [
-    { group: 'Действия', title: 'Сделать копию базы', note: 'Система', icon: 'download', act: 'backup', words: 'бэкап резервная' },
-    { group: 'Действия', title: 'Добавить фильмы', note: 'Библиотека', icon: 'plus', to: href('library', 'folders'), words: 'папка загрузить' },
-    { group: 'Действия', title: 'Пригласить зрителя', note: 'Зрители', icon: 'mail', to: href('viewers', 'people'), words: 'приглашение ссылка позвать' },
+    { group: 'Действия', title: 'Сделать копию базы', note: 'Обслуживание', icon: 'download', act: 'backup', words: 'бэкап резервная' },
+    { group: 'Действия', title: 'Добавить фильмы', note: 'Фильмы и папки', icon: 'plus', to: settingsHref('folders'), words: 'папка загрузить' },
+    { group: 'Действия', title: 'Пригласить зрителя', note: 'Зрители', icon: 'mail', to: settingsHref('people'), words: 'приглашение ссылка позвать' },
+    { group: 'Действия', title: 'Поговорить с Nova', note: 'Разговор', icon: 'send', to: '?tab=talk', words: 'чат разговор' },
     { group: 'Действия', title: 'Мастер первой настройки', note: 'Пять шагов', icon: 'sparkle', to: '?tab=setup', words: 'настройка' },
-    ...SETTINGS.map(([title, s, sub, words]): Item => ({ group: 'Настройки', title, note: SECTIONS.find((x) => x.id === s)!.label, icon: 'sliders', to: href(s, sub), words })),
-    ...SECTIONS.flatMap((s) => s.subs.map((x): Item => ({ group: 'Разделы', title: `${s.label} · ${x.label}`, note: s.hint, icon: s.icon, to: href(s.id, x.id) }))),
+    ...PAGES.map((p): Item => ({ group: 'Настройки', title: p.label, note: p.group, icon: p.icon, to: settingsHref(p.id), words: `${p.hint} ${WORDS[p.id] ?? ''}` })),
   ];
 
   let q = $state('');
@@ -43,7 +39,7 @@
     sel = 0;
     setTimeout(() => input?.focus(), 30);
     api<{ id: number; login: string; name: string; role: string }[]>('/api/admin/users').then(
-      (u) => (users = u.map((x) => ({ group: 'Зрители', title: x.name, note: '@' + x.login, icon: 'user', to: href('viewers', 'people') + '&find=' + encodeURIComponent(x.login) }))),
+      (u) => (users = u.map((x) => ({ group: 'Зрители', title: x.name, note: '@' + x.login, icon: 'user', to: settingsHref('people') + '&find=' + encodeURIComponent(x.login) }))),
       () => {},
     );
   });
@@ -52,7 +48,7 @@
   const items = $derived.by(() => {
     const t = low(q.trim());
     const all = [...base, ...users];
-    const hit = t ? all.filter((i) => low(`${i.title} ${i.note} ${i.words ?? ''}`).includes(t)) : all.filter((i) => i.group !== 'Зрители' && i.group !== 'Разделы');
+    const hit = t ? all.filter((i) => low(`${i.title} ${i.note} ${i.words ?? ''}`).includes(t)) : all.filter((i) => i.group !== 'Зрители');
     return hit.slice(0, 14);
   });
   $effect(() => {

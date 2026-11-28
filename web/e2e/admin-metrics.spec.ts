@@ -1,7 +1,7 @@
 import { expect, test } from './util-test';
 import { expectClean, url } from './util';
 
-// «Управление → Обзор»: показатели, понятные подписи и два действия хозяина (кэш видео, копия базы).
+// «Управление → Настройки → Статистика»: показатели, понятные подписи и два действия хозяина (кэш видео, копия базы).
 
 test('показатели обзора: цифры, активность, диск, качество', async ({ page }) => {
   await page.goto(url('/admin?tab=overview'));
@@ -16,8 +16,8 @@ test('показатели обзора: цифры, активность, ди�
   await expect(page.getByLabel('Место на диске')).toBeVisible();
   await expect(page.getByLabel('Качество файлов')).toBeVisible();
   await expect(page.getByLabel('Зрители и общение')).toBeVisible();
-  // Панель разделов: Сводка выбрана, вкладка «Показатели».
-  await expect(page.getByRole('navigation', { name: /Вкладки раздела/ }).getByRole('link', { name: 'Показатели' })).toHaveAttribute('aria-current', 'page');
+  // Прежний адрес «Обзор» - пункт настроек «Статистика».
+  await expect(page.getByRole('heading', { name: 'Статистика', level: 2 })).toBeVisible();
   await expectClean(page, 'обзор с показателями');
 });
 
@@ -53,9 +53,9 @@ test('кнопка очистки кэша согласована с его ра
   }).toPass({ timeout: 25_000 });
 });
 
-test('разделы управления: у каждого шапка с подсказкой и вкладки', async ({ page }) => {
+test('пункты настроек: у каждого заголовок с пояснением', async ({ page }) => {
   await page.goto(url('/admin?tab=folders'));
-  await expect(page.getByRole('navigation', { name: 'Разделы управления' }).getByRole('link', { name: /Библиотека/ })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('navigation', { name: /Вкладки раздела/ }).getByRole('link', { name: 'Папки' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Фильмы и папки', level: 2 })).toBeVisible();
+  await expect(page.getByText('Откуда Nova берёт фильмы')).toBeVisible();
   await expectClean(page, 'папки');
 });

@@ -782,6 +782,20 @@ WHERE ext_id IN (SELECT id FROM ext_titles)
   AND NOT EXISTS (SELECT 1 FROM ext_dropped d WHERE d.profile_id = s.profile_id AND d.ext_id = s.ext_id)
 GROUP BY profile_id, ext_id
 ON CONFLICT(profile_id, ext_id) DO UPDATE SET status = 'watching', at = excluded.at WHERE ext_marks.status = 'want';
+"#, // 45 (28.11): «Монтажный стол» - журнал просмотров клипами (перерыв больше 5 минут - новый клип) и нагрузка компьютера
+    // раз в 5 минут (`api/desk.rs`).
+    r#"
+CREATE TABLE watch_log (
+  id INTEGER PRIMARY KEY,
+  profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  file_id INTEGER REFERENCES files(id) ON DELETE CASCADE,
+  link_id INTEGER REFERENCES links(id) ON DELETE CASCADE,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER NOT NULL
+);
+CREATE INDEX watch_log_end ON watch_log(ended_at);
+CREATE INDEX watch_log_who ON watch_log(profile_id, ended_at);
+CREATE TABLE load_log (at INTEGER PRIMARY KEY, cpu REAL NOT NULL);
 "#,
 ];
 

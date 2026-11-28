@@ -646,7 +646,8 @@ fn store_progress(
              ON CONFLICT(profile_id, file_id) DO UPDATE SET position = excluded.position, duration = excluded.duration,
                done = excluded.done, updated_at = excluded.updated_at",
             params![profile, file_id, pos, duration, done, tick_ms()],
-        )
+        )?;
+        super::desk::log_watch(c, profile, Some(file_id), None, crate::util::now_ms())
     })?;
     let watched = done && super::catalog::mark_if_finished(app, profile, f.title_id)?;
     Ok((done, watched))

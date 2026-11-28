@@ -438,6 +438,7 @@ pub fn store_link_progress(app: &App, me: i64, id: i64, position: f64, duration:
              ON CONFLICT(profile_id, link_id) DO UPDATE SET position = ?3, duration = ?4, updated_at = ?5",
             params![me, id, b.position, b.duration, now],
         )?;
+        super::desk::log_watch(c, me, None, Some(id), now)?;
         if let Some(e) = &ext {
             c.execute("DELETE FROM ext_dropped WHERE profile_id = ? AND ext_id = ?", params![me, e])?;
             let series: bool = c.query_row("SELECT kind = 'series' FROM ext_titles WHERE id = ?", [e], |r| r.get(0))?;
