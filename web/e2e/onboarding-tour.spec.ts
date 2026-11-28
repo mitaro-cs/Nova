@@ -66,3 +66,49 @@ test('экскурсия «попробуйте сами»: подсвечива
   await page.keyboard.press('Escape');
   await expect(tour).toHaveCount(0);
 });
+
+test('экскурсия не пропадает в плеере: шаги «Плеер» и «Смотреть вместе» на /watch', async ({ page }) => {
+  await page.route('**/api/links/search**', (route) => route.fulfill({ json: [] }));
+  await page.goto(url('/'));
+  const tour = page.getByRole('dialog', { name: 'Экскурсия по Nova' });
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('nova-tour')));
+    await expect(tour).toBeVisible({ timeout: 600 });
+  }).toPass({ timeout: 10000 });
+  for (const name of ['Витрина', 'Оцените фильм', 'Смотреть']) {
+    await expect(tour.getByRole('heading', { name })).toBeVisible();
+    await expect(tour.locator('.card')).toHaveCount(1);
+    await tour.getByRole('button', { name: /Дальше|Пропустить шаг/ }).click();
+  }
+  await expect(page).toHaveURL(/\/watch\//);
+  await expect(tour.getByRole('heading', { name: 'Плеер' })).toBeVisible();
+  await expect(tour.locator('.card')).toHaveCount(1);
+  await tour.getByRole('button', { name: 'Дальше' }).click();
+  await expect(tour.getByRole('heading', { name: 'Смотреть вместе' })).toBeVisible();
+  await expect(tour.locator('.card')).toHaveCount(1);
+  await tour.getByRole('button', { name: 'Дальше' }).click();
+  await expect(tour.getByRole('heading', { name: 'Подбор' })).toBeVisible();
+  await expect(page).toHaveURL(/\/feed/);
+});
+
+test('знакомство без IMDb: подборка из своих фильмов, свой фильм находится поиском', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('nova-onboarding:1', '1'));
+  await page.route(/\/api\/discover(?:\?|$)/, (route) => route.fulfill({ json: { rows: [] } }));
+  await page.route('**/api/discover/search?*', (route) => route.fulfill({ status: 502, json: { error: 'offline', message: 'Нет интернета' } }));
+  const saved: string[] = [];
+  await page.route('**/api/me/favorites', (route) => {
+    saved.push(route.request().postDataJSON().key);
+    return route.fulfill({ json: { favorites: saved } });
+  });
+  await page.goto(url('/'));
+  const guide = page.getByRole('dialog', { name: 'Знакомство с Nova' });
+  await expect(guide).toBeVisible();
+  await guide.getByRole('button', { name: 'Продолжить' }).click();
+  await guide.getByRole('button', { name: 'Продолжить' }).click();
+  await expect(guide.locator('.films button').first()).toBeVisible();
+  await guide.getByRole('searchbox', { name: 'Найти фильм' }).fill('интерст');
+  await guide.getByRole('button', { name: 'Интерстеллар' }).click();
+  await guide.getByRole('button', { name: 'Начать смотреть' }).click();
+  await expect.poll(() => saved).toContain('t:4');
+  await expect(guide).toHaveCount(0);
+});

@@ -19,8 +19,8 @@
     href?: string;
     /** Подсветить первое видимое место. */
     target?: string;
-    /** Если места нет на текущей странице - перейти по первой видимой ссылке. */
-    via?: string;
+    /** Если места нет на текущей странице - перейти по первой видимой ссылке; список - по цепочке (сначала фильм, потом «Смотреть»). */
+    via?: string[];
     /** click - нажатие на подсвеченное и есть «Дальше»; free - с подсвеченным можно работать, дальше - кнопкой. */
     try?: 'click' | 'free';
     hint?: string;
@@ -31,12 +31,13 @@
   };
   const ME = '/people/me';
   const FILM = '.showcase a[href^="/title/"], .showcase a[href^="/ext/"], a[href^="/title/"], a[href^="/ext/"]';
+  const WATCH = 'a.watch, a.btn[href^="/watch/"]';
   const STEPS: Step[] = [
     { icon: 'film', title: 'Витрина', text: 'Новое на Nova, отмеченное вами и популярное на IMDb. Кадры сменяются сами, листать - стрелками или смахиванием.', href: '/', target: '.showcase' },
-    { icon: 'star', title: 'Оцените фильм', text: 'Пять звёзд с половинками. По оценкам Nova подбирает, что посмотреть дальше, а друзья видят их в вашем профиле.', target: '.stars, #s-rating', via: FILM, try: 'click', hint: 'Нажмите на звезду', hintFor: '.stars' },
-    { icon: 'play', title: 'Смотреть', text: 'Фильм начнётся с того места, где вы остановились, - на любом устройстве: телефоне, компьютере или телевизоре.', target: 'a.watch, a.btn[href^="/watch/"]', via: FILM, try: 'click', hint: 'Нажмите «Смотреть»' },
-    { icon: 'captions', title: 'Плеер', text: 'Пробел - пауза, стрелки - перемотка на 10 секунд. Справа звук, озвучка, субтитры, качество и полный экран; подписи появляются при наведении.', target: '.bottom .row', via: 'a.watch, a.btn[href^="/watch/"]', pause: true },
-    { icon: 'party', title: 'Смотреть вместе', text: 'Позовите друзей: видео пойдёт у всех одновременно, с чатом, реакциями и голосом. Позвать можно ссылкой.', target: 'button[aria-label="Смотреть вместе"]', via: 'a.watch, a.btn[href^="/watch/"]', pause: true },
+    { icon: 'star', title: 'Оцените фильм', text: 'Пять звёзд с половинками. По оценкам Nova подбирает, что посмотреть дальше, а друзья видят их в вашем профиле.', target: '.stars, #s-rating', via: [FILM], try: 'click', hint: 'Нажмите на звезду', hintFor: '.stars' },
+    { icon: 'play', title: 'Смотреть', text: 'Фильм начнётся с того места, где вы остановились, - на любом устройстве: телефоне, компьютере или телевизоре.', target: WATCH, via: [FILM], try: 'click', hint: 'Нажмите «Смотреть»' },
+    { icon: 'captions', title: 'Плеер', text: 'Пробел - пауза, стрелки - перемотка на 10 секунд. Справа звук, озвучка, субтитры, качество и полный экран; подписи появляются при наведении.', target: '.bottom .row', via: [WATCH, FILM], pause: true },
+    { icon: 'party', title: 'Смотреть вместе', text: 'Позовите друзей: видео пойдёт у всех одновременно, с чатом, реакциями и голосом. Позвать можно ссылкой.', target: 'button[aria-label="Смотреть вместе"]', via: [WATCH, FILM], pause: true },
     { icon: 'sparkle', title: 'Подбор', text: 'Опишите словами, что хочется: «короткое про космос», «комедия на вечер». Ниже - фильм дня и подборки по вашему вкусу.', href: '/feed', target: 'form.ask', try: 'free', hint: 'Попробуйте написать' },
     { icon: 'user', title: 'Ваш профиль', text: 'Любимые фильмы, оценки, статистика и подборки с друзьями. Отсюда же чаты, комната по ссылке и повтор этой экскурсии.', href: ME, target: 'header.ph' },
   ];
@@ -52,7 +53,8 @@
   let token = 0;
   const last = $derived(step === STEPS.length - 1);
   const s = $derived(STEPS[step]);
-  const d = $derived(motionOn() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 0);
+  // Системную «меньше движения» не спрашиваем (как во всей Nova с 0.6.3) - выключатель «Профиль → Анимации».
+  const d = $derived(motionOn() ? 300 : 0);
   const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
   const pathOf = (href: string) => (href === ME ? `/people/${session.me?.user.profile?.id ?? ''}` : href);
 
@@ -87,9 +89,10 @@
       for (let i = 0; i < 60 && mine === token; i++) {
         el = find(now.target);
         if (el) break;
-        // Нужной страницы ещё нет (нажали «Дальше», а не само место) - открываем первую подходящую ссылку.
-        if (i === 6 && now.via) {
-          const link = find(now.via) as HTMLAnchorElement | null;
+        // Нужной страницы ещё нет (нажали «Дальше», а не само место) - открываем первую подходящую ссылку. Быстрые
+        // «Дальше» подряд могут оставить нас на главной: тогда цепочкой - сначала фильм, потом его «Смотреть».
+        if (i % 10 === 6 && now.via) {
+          const link = now.via.map((sel) => find(sel)).find(Boolean) as HTMLAnchorElement | undefined;
           if (link?.href) {
             try { await goto(new URL(link.href).pathname); } catch { return; }
           }
@@ -203,6 +206,7 @@
         bind:clientHeight={cardH}
         in:fly={{ x: 34 * dir, duration: d, delay: d / 4 }}
         out:fade={{ duration: d / 3 }}
+        onoutrostart={(e) => ((e.currentTarget as HTMLElement).inert = true)}
       >
         <div class="top">
           <span>Экскурсия · {step + 1} из {STEPS.length}</span>
@@ -344,10 +348,7 @@
     animation: none;
     transition: none;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .spot, .badge { animation: none; transition: none; }
-    .bar i { transition: none; }
-  }
+  :global(.no-motion) .bar i { transition: none; }
   @keyframes pulse {
     50% {
       outline-color: #ffffff55;

@@ -70,10 +70,12 @@
   const loadTour = () => import('$lib/ui/Tour.svelte').then((m) => (TourView = m.default));
   $effect(() => {
     if (!session.me) return;
+    // Только что зарегистрировался - знакомство сразу, а не через полторы секунды после главной. (Хранилище
+    // недоступно - сессии нет вовсе: вход тоже живёт в хранилище браузера.)
     const t = setTimeout(() => {
       void import('$lib/ui/Onboarding.svelte').then((m) => (GuideView = m.default));
       void loadTour();
-    }, 1500);
+    }, sessionStorage[`nova-onboarding:${session.me.user.profile?.id}`] ? 0 : 1500);
     // Нажали «Экскурсия» раньше, чем она подгрузилась: догружаем и повторяем событие.
     const early = () => {
       if (TourView) return;
@@ -171,8 +173,6 @@
   {@render children()}
 {:else if session.me}
   {#if IntroView}<IntroView />{/if}
-  {#if GuideView}<GuideView />{/if}
-  {#if TourView}<TourView />{/if}
   <RoomByLink />
   <Header />
   <main class:leaving>{@render children()}</main>
@@ -200,6 +200,10 @@
 {:else if session.loading}
   <div class="boot"><Loading label="Готовим ваш кинозал" /></div>
 {/if}
+<!-- Знакомство и экскурсия - поверх любой страницы, и плеера тоже: шаги «Плеер» и «Смотреть вместе» идут на /watch,
+     где своей шапки нет (`bare`), и раньше экскурсия там просто исчезала. Грузятся только у вошедшего. -->
+{#if GuideView}<GuideView />{/if}
+{#if TourView}<TourView />{/if}
 
 <style>
   .navigation-progress { position:fixed;z-index:1000;top:0;left:0;width:40%;height:2px;background:#fff;box-shadow:0 0 8px #ffffff50;animation:navigation-slide .7s ease-in-out infinite alternate;pointer-events:none; }
