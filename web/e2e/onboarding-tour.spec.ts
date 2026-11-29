@@ -29,7 +29,7 @@ test('знакомство: фильм выбирается через поис�
   await expect(guide).toHaveCount(0);
 });
 
-test('экскурсия «Трейлер»: сцены сменяются сами и по нажатию, никуда не уводит, Esc закрывает', async ({ page }) => {
+test('экскурсия «Монтаж»: сцены сменяются сами и по нажатию, никуда не уводит, Esc закрывает', async ({ page }) => {
   await page.goto(url('/search'));
   const tour = page.getByRole('dialog', { name: 'Экскурсия по Nova' });
   // Слушатель события ставится, когда страница запустилась: повторяем, пока экскурсия не откроется.
@@ -38,21 +38,21 @@ test('экскурсия «Трейлер»: сцены сменяются са�
     await expect(tour).toBeVisible({ timeout: 600 });
   }).toPass({ timeout: 10000 });
   await expect(tour.getByRole('heading', { name: 'Каждый вечер - новое кино' })).toBeVisible();
-  // Сама переходит дальше через 5 с.
-  await expect(tour.getByRole('heading', { name: 'Скажите словами, что хочется' })).toBeVisible({ timeout: 8000 });
+  // Сама переходит дальше через 6,5 с.
+  await expect(tour.getByRole('heading', { name: 'Скажите, что хочется' })).toBeVisible({ timeout: 8000 });
   await page.keyboard.press('ArrowRight');
-  await expect(tour.getByRole('heading', { name: 'Одно кино - на всех экранах' })).toBeVisible();
+  await expect(tour.getByRole('heading', { name: 'Кино с друзьями - даже на расстоянии' })).toBeVisible();
   await tour.getByRole('button', { name: 'Дальше' }).click();
-  await expect(tour.getByRole('heading', { name: 'Чат, голос и реакции' })).toBeVisible();
+  await expect(tour.getByRole('heading', { name: 'Смеяться в одном месте' })).toBeVisible();
   await tour.getByRole('button', { name: 'Назад' }).click();
-  await expect(tour.getByRole('heading', { name: 'Одно кино - на всех экранах' })).toBeVisible();
+  await expect(tour.getByRole('heading', { name: 'Кино с друзьями - даже на расстоянии' })).toBeVisible();
   // Экскурсия ничего не открывает сама.
   await expect(page).toHaveURL(/\/search/);
   await page.keyboard.press('Escape');
   await expect(tour).toHaveCount(0);
 });
 
-test('экскурсия «Трейлер»: финал «Начать смотреть» закрывает', async ({ page }) => {
+test('экскурсия «Монтаж»: финал «Начать смотреть» закрывает', async ({ page }) => {
   await page.goto(url('/'));
   const tour = page.getByRole('dialog', { name: 'Экскурсия по Nova' });
   await expect(async () => {
