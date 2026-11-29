@@ -6,7 +6,8 @@ test('хост сбрасывает пароль без почты и видит
  let password='';
  await page.route('**/api/admin/users/7654',route=>{password=route.request().postDataJSON().password;return route.fulfill({json:{ok:true}})});
  await page.goto(url('/admin?tab=settings&page=people'));
- await page.getByRole('button',{name:'Сбросить пароль',exact:true}).click();
+ await page.getByRole('button',{name:'Зритель, Зритель',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Сбросить пароль',exact:true}).click();
  await page.getByRole('button',{name:'Сменить',exact:true}).click();
  await expect(page.locator('section[role=status]')).toContainText('Новый пароль · Зритель');
  expect(password).toMatch(/^[A-Za-z2-9]{18}$/);

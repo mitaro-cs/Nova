@@ -129,6 +129,7 @@
     error = '';
     try { await patch(`/api/admin/users/${u.id}`, {password: pw}); load(); } catch (x) { error = errorText(x); return; }
     resetResult = {name: u.name, password: pw};
+    pOpen = false; // иначе новый пароль остаётся за окном человека
   }
 </script>
 
