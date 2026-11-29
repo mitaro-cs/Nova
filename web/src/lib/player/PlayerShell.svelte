@@ -566,8 +566,11 @@
   // ссылке есть «Следующая серия», и у фильма - «Завершить» (26.11: «нет возможности пропустить титры»).
   // Карточка - только в последние 90 секунд (26.11: «сериал ещё идёт, а он уже предлагает завершить» - 8 % у серии на
   // 56 минут это четыре с половиной минуты). «Досмотрено» на сервере считается по-прежнему.
-  const linkCredits = $derived(src && duration > 60 ? duration - Math.min(Math.max(duration * 0.03, 20), 90) : null);
-  const creditsAt = $derived(info?.markers.credits ?? linkCredits);
+  const tailCredits = $derived(duration > 60 ? duration - Math.min(Math.max(duration * 0.03, 20), 90) : null);
+  const linkCredits = $derived(src ? tailCredits : null);
+  // Свой файл без найденных титров (поиск по кадрам закончился ничем - бывает у титров поверх кадра или без глав): то же
+  // правило хвоста, что у ссылок. Раньше у такой серии не было ни «Далее», ни перехода на следующую (29.11).
+  const creditsAt = $derived(info?.markers.credits ?? (src || (info && !info.markersPending) ? tailCredits : null));
   const isSeries = $derived(info?.kind === 'series');
   const inIntro = $derived(inIntroAt(time, intro));
   // Титры фильма (или последней серии): дальше смотреть нечего - «Пропустить титры» сразу ведёт к экрану конца,

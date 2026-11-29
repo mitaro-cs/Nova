@@ -60,7 +60,9 @@ pub fn credits_start(frames: &[(f64, bool)], end: f64) -> Option<f64> {
     (0..n).find_map(|i| {
         let (t, like) = frames[i];
         let share = tail[i] as f64 / (n - i) as f64;
-        (like && end - t >= 40.0 && n - i >= 4 && share >= 0.85).then_some(t)
+        // От 30 с и трёх ключевых кадров (29.11: у серий титры по 35-40 с, а ключевые кадры раз в 10 с - первый тёмный
+        // приходился позже начала, и 40 с не набиралось - ни «Далее», ни перехода).
+        (like && end - t >= 30.0 && n - i >= 3 && share >= 0.85).then_some(t)
     })
 }
 
@@ -354,6 +356,17 @@ mod tests {
         // Нет титров - нет и отметки.
         let none: Vec<(f64, bool)> = (5000..6000).step_by(5).map(|t| (t as f64, false)).collect();
         assert_eq!(credits_start(&none, 6000.0), None);
+    }
+
+    #[test]
+    fn short_episode_credits_with_sparse_keyframes() {
+        // Серия 150 с, ключевые кадры раз в ~10,4 с, титры с 110 с: первый тёмный кадр - 114,6 с, до конца 35 с.
+        let frames: Vec<(f64, bool)> =
+            [93.75, 104.17, 114.58, 125.0, 135.42, 145.83].iter().map(|&t| (t, t > 110.0)).collect();
+        assert_eq!(credits_start(&frames, 150.0), Some(114.58));
+        // 20 секунд темноты в конце - это ещё не титры.
+        let short: Vec<(f64, bool)> = (100..150).step_by(5).map(|t| (t as f64, t >= 130)).collect();
+        assert_eq!(credits_start(&short, 150.0), None);
     }
 
     #[test]

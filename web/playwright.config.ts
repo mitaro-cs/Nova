@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // демо-данных из e2e/setup.ts: телефон, планшет и компьютер.
 // В CI основной набор - Chromium (телефон и компьютер): быстро и без WebKit. Видео-сценарии (нужен Chromium с H.264)
 // идут отдельным необязательным job с E2E_MEDIA=1; WebKit и планшет - локально или E2E_ALL=1.
-const MEDIA = ['**/player-controls.spec.ts', '**/player-speed.spec.ts', '**/hls-beta9.spec.ts', '**/party-beta9.spec.ts', '**/media-beta7.spec.ts', '**/mobile-beta8.spec.ts', '**/source-player-live.spec.ts'];
+const MEDIA = ['**/player-controls.spec.ts', '**/player-speed.spec.ts', '**/hls-beta9.spec.ts', '**/party-beta9.spec.ts', '**/media-beta7.spec.ts', '**/mobile-beta8.spec.ts', '**/source-player-live.spec.ts', '**/next-episode.spec.ts'];
 const media = !!process.env.E2E_MEDIA;
 const all = !process.env.CI || !!process.env.E2E_ALL;
 
