@@ -476,7 +476,7 @@
   .u-home .hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #000d, #0000 70%); }
   .u-home .hero .t { position: absolute; left: 18px; bottom: 16px; display: grid; gap: 8px; }
   .u-home .hero .t { right: 18px; }
-  .u-home .hero .t strong { font-size: 24px; letter-spacing: -0.02em; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .u-home .hero .t strong { font-size: 24px; letter-spacing: -0.02em; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .u-home .hero .row { display: flex; gap: 8px; }
   .u-home h4 { margin: 14px 16px 8px; font-size: 13px; }
   .u-home .rowp { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; padding: 0 16px; }
@@ -556,7 +556,7 @@
   .u-rate { display: grid; grid-template-columns: 36% minmax(0, 1fr); gap: 22px; padding: 24px; align-items: center; }
   .u-rate .post { width: 100%; }
   .u-rate .info { min-width: 0; }
-  .u-rate h5 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.02em; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .u-rate h5 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.02em; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .u-rate .meta { color: #a1a1aa; font-size: 12px; margin-bottom: 14px; min-height: 1em; }
   .u-rate .stars { display: flex; gap: 6px; margin-bottom: 8px; }
   .u-rate .stars :global(svg) { width: 30px; height: 30px; display: block; }
