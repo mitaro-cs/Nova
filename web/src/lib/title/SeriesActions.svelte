@@ -11,6 +11,7 @@
   type Act = { label: string; icon: IconName; on?: boolean; disabled?: boolean; onclick: () => void };
   let { go, acts, more }: { go: Go | null; acts: Act[]; more?: Snippet } = $props();
   let open = $state(false);
+  const subId = `sa-sub-${Math.random().toString(36).slice(2, 8)}`;
   let popped = $state('');
   function hit(a: Act) {
     popped = '';
@@ -21,16 +22,16 @@
 
 {#snippet inner(g: Go)}
   <Icon name={g.icon ?? 'play'} size={18} />
-  <span class="t"><b>{g.label}</b>{#if g.sub}<small>{g.sub}</small>{/if}</span>
+  <span class="t"><b>{g.label}</b>{#if g.sub}<small id={subId}>{g.sub}</small>{/if}</span>
   {#if g.progress != null && g.progress > 0}<i class="bar" style:--p={Math.min(1, g.progress)} aria-hidden="true"></i>{/if}
 {/snippet}
 
 <div class="sa">
   {#if go}
     {#if go.href && !go.disabled}
-      <a class="go" href={go.href}>{@render inner(go)}</a>
+      <a class="go" href={go.href} aria-label={go.label} aria-describedby={go.sub ? subId : undefined}>{@render inner(go)}</a>
     {:else}
-      <button class="go" class:wait={go.wait} disabled={go.disabled} aria-busy={go.wait || undefined} onclick={go.onclick}>{@render inner(go)}</button>
+      <button class="go" class:wait={go.wait} disabled={go.disabled} aria-busy={go.wait || undefined} aria-label={go.label} aria-describedby={go.sub ? subId : undefined} onclick={go.onclick}>{@render inner(go)}</button>
     {/if}
   {/if}
   <div class="ics">
@@ -73,7 +74,7 @@
   .go:disabled { cursor: default; }
   .go.wait { animation: breathe 1.6s ease-in-out infinite; }
   @keyframes breathe { 50% { opacity: 0.6; } }
-  .t { display: grid; line-height: 1.15; text-align: left; }
+  .t { display: grid; gap: 2px; line-height: 1.3; text-align: left; }
   .t b { font-size: 16px; font-weight: 700; }
   .t small { font-size: 12.5px; font-weight: 600; color: #000000a6; white-space: nowrap; }
   .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #0000001f; }
