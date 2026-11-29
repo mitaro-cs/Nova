@@ -75,7 +75,7 @@
      рамка (просьба владельца 25.11 «не должно двигаться»). Лента едет только вбок. */
   .top10 { margin: 8px 0 30px; }
   .top10 h2 { margin: 0 0 14px; font-size: clamp(19px, 1.6vw, 24px); font-weight: 700; }
-  .top10 ol { display: flex; gap: 10px; margin: 0; padding: 2px 0 6px; list-style: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: none; }
+  .top10 ol { display: flex; gap: 10px; margin: 0; padding: 2px 0 6px; list-style: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
   .top10 ol::-webkit-scrollbar { display: none; }
   .top10 li { flex: none; display: flex; align-items: flex-end; }
   .top10 .n { flex: none; width: 0.64em; margin-right: -0.06em; text-align: right; color: #000; font-size: clamp(100px, 10vw, 170px); font-weight: 800; line-height: 0.74; letter-spacing: -0.06em; -webkit-text-stroke: 2px #ffffffb8; paint-order: stroke fill; pointer-events: none; user-select: none; }

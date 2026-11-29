@@ -3,6 +3,7 @@
   import { fade } from 'svelte/transition';
   import { api } from '$lib/api';
   import { catalog, loadCatalog } from '$lib/catalog.svelte';
+  import { getDetail } from '$lib/discover/details';
   import { motionOn } from '$lib/motion';
   import { session } from '$lib/session.svelte';
   import type { Card, ExtCard } from '$lib/types';
@@ -41,6 +42,8 @@
   let progress = $state(0);
   let paused = $state(false);
   let pool = $state<ExtCard[]>([]);
+  // Кадры фильмов ленты: в списке их нет, берём из подробностей (как герой главной).
+  let extShots = $state<Art[]>([]);
   let root = $state<HTMLElement>();
   // Состояние живых экранов сцены
   let typed = $state('');
@@ -54,7 +57,16 @@
 
   const own = $derived<Art[]>((catalog.items ?? []).map((c: Card) => ({ poster: c.posterLarge ?? c.poster, backdrop: c.backdrop ?? c.backdropSmall, title: c.title, match: c.matchPct, genres: c.genres, year: c.year, runtime: c.runtime })));
   const ext = $derived<Art[]>(pool.map((e) => ({ poster: e.poster, backdrop: null, title: e.title, match: null, genres: e.genres, year: e.year, runtime: null })));
-  const shots = $derived(own.filter((a) => a.backdrop));
+  // Каждая сцена - другой фильм: свои кадры чередуются с кадрами ленты, один фильм не повторяется.
+  const shots = $derived.by(() => {
+    const mine = own.filter((a, i, all) => a.backdrop && all.findIndex((b) => b.title === a.title) === i);
+    const out: Art[] = [];
+    for (let i = 0; i < Math.max(mine.length, extShots.length); i++) {
+      if (mine[i]) out.push(mine[i]);
+      if (extShots[i] && !out.some((a) => a.title === extShots[i].title)) out.push(extShots[i]);
+    }
+    return out;
+  });
   const posters = $derived([...own, ...ext].filter((a, i, all) => a.poster && all.findIndex((b) => b.poster === a.poster) === i));
   const shot = (i: number) => (shots.length ? shots[i % shots.length] : null);
   const poster = (i: number) => (posters.length ? posters[i % posters.length].poster : null);
@@ -73,13 +85,24 @@
   $effect(() => {
     const start = () => {
       void loadCatalog();
-      if (!pool.length) api<{ rows: { items: ExtCard[] }[] }>('/api/discover').then((r) => (pool = r.rows.flatMap((row) => row.items).slice(0, 40)), () => {});
+      if (!pool.length) api<{ rows: { items: ExtCard[] }[] }>('/api/discover').then((r) => { pool = r.rows.flatMap((row) => row.items).slice(0, 40); loadShots(); }, () => {});
+      else if (!extShots.length) loadShots();
       open = true;
       show(0);
     };
     window.addEventListener('nova-tour', start);
     return () => window.removeEventListener('nova-tour', start);
   });
+
+  // Кадры восьми фильмов ленты (у фильмов с сервиса кадр уже есть).
+  function loadShots() {
+    const picks = pool.filter((e, i, all) => !e.local && all.findIndex((b) => b.id === e.id) === i).slice(0, 8);
+    for (const e of picks)
+      getDetail(e.id).then((d) => {
+        const src = d.backdrop ?? d.gallery?.[0] ?? null;
+        if (src && !extShots.some((a) => a.backdrop === src)) extShots = [...extShots, { poster: d.posterLarge ?? e.poster, backdrop: src, title: e.title, match: null, genres: e.genres, year: e.year, runtime: d.runtime }];
+      }, () => {});
+  }
 
   // Пока открыта - страница под ней не прокручивается.
   $effect(() => {
@@ -264,7 +287,7 @@
       <div class="scene" class:fin={cur === SCENES - 1} data-scene={cur} out:leave>
         {#if cur < SCENES - 1}
           {@const t = TEXT[cur]}
-          {@const art = shot(cur === 1 ? 1 : cur === 4 ? 0 : cur === 5 ? 4 : cur === 3 ? 2 : cur)}
+          {@const art = shot(cur === 3 ? 2 : cur)}
           <div class="bd" class:none={!art} style:background-image={bg(art?.backdrop)}></div>
           <div class="shade"></div>
           <div class="big" aria-hidden="true">{String(cur + 1).padStart(2, '0')}</div>

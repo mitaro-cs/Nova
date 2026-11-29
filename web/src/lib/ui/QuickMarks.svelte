@@ -1,6 +1,5 @@
 <script lang="ts">
   import { toggle, toggleMark, type Mark } from '$lib/marks';
-  import { isFavorite, toggleFavorite } from '$lib/social/favorites';
   import type { Card, ExtCard, Kind } from '$lib/types';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
@@ -30,7 +29,6 @@
   let root = $state<HTMLDivElement>();
 
   const mark = $derived<Mark | null>(card ? (card.status === 'dropped' ? null : card.status) : (ext?.mark === 'dropped' ? null : ext?.mark ?? null));
-  const fav = $derived(card ? `t:${card.id}` : `x:${ext?.id}`);
   const ITEMS = $derived<{ id: Mark; icon: IconName; label: string }[]>([
     { id: 'want', icon: 'bookmark', label: 'Хочу' },
     { id: 'watching', icon: kind === 'series' ? 'tv' : 'play', label: 'Смотрю' },
@@ -38,11 +36,11 @@
   ]);
   const ICON: Record<Mark, IconName> = { want: 'bookmark', watching: 'tv', watched: 'check' };
 
-  function hit(m: Mark | 'fav') {
+  // «Любимый» - только на странице фильма (просьба владельца 29.11: на постере не нужен).
+  function hit(m: Mark) {
     popped = '';
     requestAnimationFrame(() => (popped = m));
-    if (m === 'fav') toggleFavorite(fav);
-    else if (card) toggle(card, m);
+    if (card) toggle(card, m);
     else if (ext) toggleMark(ext, m);
   }
 
@@ -81,14 +79,6 @@
         onclick={() => hit(it.id)}><Icon name={it.icon} size={16} stroke={2.2} /></button
       >
     {/each}
-    <button
-      class:on={isFavorite(fav)}
-      class:pop={popped === 'fav'}
-      aria-pressed={isFavorite(fav)}
-      aria-label="Любимый: {title}"
-      title="Любимый"
-      onclick={() => hit('fav')}><Icon name="star" size={16} stroke={2.2} /></button
-    >
   </div>
 </div>
 
