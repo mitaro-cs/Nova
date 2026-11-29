@@ -149,20 +149,24 @@
       <h2>{title}{#if back <= 1}<small>{dateLine}</small>{/if}</h2>
       <button class="nav" aria-label="Следующий день" disabled={today} onclick={() => back--}><Icon name="right" size={18} /></button>
     </div>
-    {#if today}<span class="live" class:on={status.watching.length}><i></i>{status.watching.length ? `Смотрят: ${status.watching.length}` : 'Сейчас никто не смотрит'}</span>{/if}
+    {#if today && day}<span class="live" class:on={status.watching.length}><i></i>{status.watching.length ? `Смотрят: ${status.watching.length}` : 'Сейчас никто не смотрит'}</span>{/if}
   </header>
   {#if error}<p class="error" role="alert">Не удалось загрузить день: {error}</p>{/if}
 
   <div class="now">
     <div class="monitor">
       {#if shot}<img src={artW(shot, 1280)} alt="" decoding="async" />{:else if cover}<img class="cover" src={artW(cover, 342)} alt="" decoding="async" />{/if}
-      <div>
-        <span class="tc">{day ? hm(at) : '--:--'}</span>
-        <small>{today && t === null ? 'Сейчас' : hm(at)}{onAir[0] ? ` · ${onAir[0].person.name} смотрит «${onAir[0].title}»` : ' · никто не смотрит'}</small>
-      </div>
+      <!-- До загрузки дня - ничего не утверждаем («никто не смотрит» было неправдой, пока данные не пришли). -->
+      {#if day}
+        <div>
+          <span class="tc">{hm(at)}</span>
+          <small>{today && t === null ? 'Сейчас' : hm(at)}{onAir[0] ? ` · ${onAir[0].person.name} смотрит «${onAir[0].title}»` : ' · никто не смотрит'}</small>
+        </div>
+      {/if}
     </div>
     <div class="moment">
       <h3>В эту минуту</h3>
+      {#if !day && !error}<div class="sk" aria-hidden="true"><i></i><i></i></div>{:else}
       {#each onAir as c (c.person.id + ':' + c.from)}
         <a class="line" href={c.href ?? undefined}>
           <Avatar avatar={c.person.avatar} photo={c.person.photo} size={40} />
@@ -170,7 +174,7 @@
         </a>
       {:else}
         <p class="quiet">Никто не смотрит.</p>
-      {/each}
+      {/each}{/if}
       {#each near as e (e.at + e.text)}
         <a class="line ev" href={evHref(e)}><span class="pin {e.level}" aria-hidden="true">{GLYPH[e.kind] ?? '•'}</span><span><b>{e.text}</b><small>{e.sub}</small></span></a>
       {/each}
@@ -326,4 +330,8 @@
     .row { grid-template-columns: 10px minmax(0, 1fr); }
     .row .btn { grid-column: 2; justify-self: start; }
   }
+  .sk { display: grid; gap: 10px; }
+  .sk i { display: block; height: 52px; border-radius: 14px; background: #ffffff0f; animation: skp 1.4s ease-in-out infinite; }
+  .sk i:nth-child(2) { animation-delay: .2s; opacity: .7; }
+  @keyframes skp { 50% { opacity: .45; } }
 </style>

@@ -28,6 +28,7 @@
   import Franchise from '$lib/title/Franchise.svelte';
   import RatingsGrid from '$lib/title/RatingsGrid.svelte';
   import SeriesHero, { type Ep } from '$lib/title/SeriesHero.svelte';
+  import SeriesActions from '$lib/title/SeriesActions.svelte';
   import ListPicker from '$lib/social/ListPicker.svelte';
   import ShareTitle from '$lib/social/ShareTitle.svelte';
   import StarInput from '$lib/social/StarInput.svelte';
@@ -285,23 +286,25 @@
       onsource={(episode) => { sourceEpisode = episode; finding = true; }}
     >
       {#snippet actions()}
-        {#if next}
-          <a class="btn white go" href={eps.find(e => e.current)?.href ?? `/watch/${next.fileId}`}><Icon name="play" size={16} /> {started || seriesProgress ? 'Продолжить' : 'Смотреть'}</a>
-        {/if}
-        <button class="btn want" class:on={c.status === 'want'} aria-pressed={c.status === 'want'} onclick={() => toggle(c, 'want')}>
-          <Icon name={c.status === 'want' ? 'check' : 'plus'} size={16} /> Хочу
-        </button>
-        <div class="iconbar">
+        {@const cur = eps.find((e) => e.current)}
+        <SeriesActions
+          go={next ? { label: started || seriesProgress ? 'Продолжить' : 'Смотреть', sub: cur ? [`${cur.season} сезон${cur.episode != null ? ` · ${cur.episode} серия` : ''}`, cur.left].filter(Boolean).join(' · ') : null, progress: cur && cur.pct > 0 && cur.pct < 100 ? cur.pct / 100 : null, href: cur?.href ?? `/watch/${next.fileId}` } : null}
+          acts={[
+            { label: 'Буду смотреть', icon: 'plus', on: c.status === 'want', onclick: () => toggle(c, 'want') },
+            { label: 'Просмотрел', icon: 'check', on: c.status === 'watched', onclick: () => toggle(c, 'watched') },
+            ...(next ? [{ label: 'Вместе', icon: 'party' as const, disabled: roomBusy, onclick: together }] : []),
+          ]}
+        >
+          {#snippet more()}<div class="iconbar">
           <button class="ib" class:on={c.status === 'watching'} aria-pressed={c.status === 'watching'} aria-label="Смотрю" title="Смотрю" onclick={() => toggle(c, 'watching')}><Icon name="tv" size={16} /><span>Смотрю</span></button>
-          <button class="ib" class:on={c.status === 'watched'} aria-pressed={c.status === 'watched'} aria-label="Просмотрено" title="Просмотрено" onclick={() => toggle(c, 'watched')}><Icon name="check" size={16} /><span>Просмотрено</span></button>
           <button class="ib" class:on={c.myRating === 2} aria-pressed={c.myRating === 2} aria-label="Нравится" title="Нравится" onclick={() => rate(c, 2)}><Icon name="heart" size={16} /><span>Нравится</span></button>
           <button class="ib" class:on={isFavorite(`t:${c.id}`)} aria-pressed={isFavorite(`t:${c.id}`)} aria-label="Любимый" title="Любимый" onclick={() => toggleFavorite(`t:${c.id}`)}><Icon name="star" size={16} /><span>Любимый</span></button>
-          {#if next}<button class="ib" aria-label="Смотреть вместе" title="Смотреть вместе" disabled={roomBusy} onclick={together}><Icon name="party" size={16} /><span>Вместе</span></button>{/if}
           <button class="ib" aria-label="В подборку" title="В подборку" onclick={() => (picking = true)}><Icon name="users" size={16} /><span>В подборку</span></button>
           <button class="ib" aria-label="Обсудить с другом" title="Обсудить с другом" onclick={() => (sharing = true)}><Icon name="share" size={16} /><span>Обсудить</span></button>
           {#if c.status === 'watching'}<button class="ib" aria-label="Больше не смотрю" title="Больше не смотрю" onclick={() => drop(c, c.title)}><Icon name="ban" size={16} /><span>Бросил</span></button>{/if}
           {#if session.me?.manage}<button class="ib" aria-label="Картинки с IMDb" title="Обложка и фон с IMDb" onclick={() => (imdbArt = true)}><Icon name="image" size={16} /><span>Картинки</span></button>{/if}
-        </div>
+        </div>{/snippet}
+        </SeriesActions>
       {/snippet}
       {#snippet extra()}<FriendsStrip friends={t?.friends ?? []} />{/snippet}
     </SeriesHero>
@@ -1221,22 +1224,6 @@
   }
 
   /* ---------- сериал: кнопки под названием (как у HBO GO) ---------- */
-  .go {
-    height: 46px;
-    padding: 0 26px;
-    border-radius: 8px;
-    font-size: 15px;
-  }
-  .want {
-    height: 46px;
-    padding: 0 22px;
-    border-radius: 8px;
-    background: rgba(60, 60, 64, 0.85);
-  }
-  .btn.on {
-    background: #fff;
-    color: #0a0a0a;
-  }
   .iconbar {
     display: flex;
     flex-wrap: wrap;

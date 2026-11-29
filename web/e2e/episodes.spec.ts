@@ -48,7 +48,7 @@ test('фильм: при пустом LordFilm ищутся другие ист�
   await expect.poll(()=>providers.includes('lordfilm')).toBe(true);
   await expect.poll(()=>providers.includes('own')).toBe(true);
   await expect(page.locator('img[src*="media-amazon.com"]').first()).toBeAttached();
-  const fallback=page.getByRole('button',{name:'Найти на другом источнике',exact:true}).filter({visible:true}).first();
+  const fallback=page.getByRole('button',{name:'Найти видео',exact:true}).filter({visible:true}).first();
   await expect(fallback).toBeVisible();
   await expect(page.getByRole('region',{name:'Другие источники'})).toBeVisible();
 });
@@ -85,7 +85,7 @@ test('автопоиск серии не сохраняет источник п�
   const play=page.getByRole('button',{name:'Смотреть',exact:true}).filter({visible:true}).first();
   await expect(play).toBeVisible();
   await expect.poll(()=>providers.some(p=>p==='lordfilm:1')).toBe(true);
-  await expect(page.getByRole('button',{name:'Найти на другом источнике',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Найти видео',exact:true})).toHaveCount(0);
   const before=providers.length;
   await page.getByRole('button',{name:'2 серия: История 2',exact:true}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -95,7 +95,7 @@ test('автопоиск серии не сохраняет источник п�
   await play.click();
   await expect.poll(()=>saved).toMatchObject({extId:id,season:1,episode:2,url:'https://sd.lordfilm5.pro/serialy/1.html#nova-season=1&episode=2'});
   await expect.poll(()=>providers.some(p=>p==='lordfilm:2')).toBe(true);
-  await expect(page.getByRole('button',{name:'Найти на другом источнике',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Найти видео',exact:true})).toHaveCount(0);
 });
 
 test('английские названия из старого кеша не появляются в русском режиме',async({page},info)=>{

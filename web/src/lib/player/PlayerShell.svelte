@@ -422,7 +422,8 @@
           autoSkipped = false;
           // Качество, которое зритель выбрал в прошлой серии, главнее замера сети.
           quality = prefs.quality ?? (slow || (mbit===null&&i.hls) ? 'auto' : startQuality(mbit, i.bitrate ?? null));
-          if (quality === 'auto' && i.hls) say('Включили автоматическое качество');
+          // Подсказка - только когда сеть правда медленная (раньше всплывала на каждом запуске поверх чёрного кадра).
+          if (quality === 'auto' && i.hls && slow && !prefs.quality) say('Сеть медленная - качество подстроится само');
           const sameSubs = matchTrack(i.play.subs, prefs.subs);
           const forced = i.play.subs.find((x) => x.forced && x.lang?.startsWith('ru'));
           if (sameSubs) void pickSubs(sameSubs.id);

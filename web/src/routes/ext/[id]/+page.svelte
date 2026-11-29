@@ -36,6 +36,7 @@
   import { releaseLabel, upcomingYear } from '$lib/title/upcoming';
   import type { ExtCard, ExtDetail, ExtEpisode, FoundVideo, VideoLink, Review, Reviews as ReviewsData } from '$lib/types';
   import { left, percent } from '$lib/library';
+  import SeriesActions from '$lib/title/SeriesActions.svelte';
   import { personHref } from '$lib/people';
   import { artSet, artW, placeholder } from '$lib/ui/art';
   import Icon from '$lib/ui/Icon.svelte';
@@ -505,6 +506,19 @@
       toast(errorText(e));
     }
   }
+  // Главная кнопка сериала (вариант B): что включится - серия и сколько осталось.
+  type SeriesGo = { label: string; sub?: string | null; progress?: number | null; href?: string; onclick?: () => void; disabled?: boolean; wait?: boolean; icon?: 'play' | 'clock' | 'search' };
+  const seriesGo = $derived.by((): SeriesGo | null => {
+    if (!c) return null;
+    const ep = selected ? `${selected.season} сезон · ${selected.episode} серия` : null;
+    if (c.local) return { label: 'Смотреть на Nova', href: `/title/${c.local}` };
+    if (notOut) return { label: notOutText, disabled: true, icon: 'clock' };
+    if (first) return { label: resumeAt ? 'Продолжить' : 'Смотреть', sub: [ep, resumeAt ? left(resumeAt.position, resumeAt.duration) : null].filter(Boolean).join(' · ') || null, progress: resumeAt ? resumeAt.position / Math.max(1, resumeAt.duration) : null, href: `/watch/link/${first.id}` };
+    const found = firstFound;
+    if (found) return { label: 'Смотреть', sub: ep, onclick: () => playFound(found) };
+    if (otherSourceNeeded) return { label: 'Найти видео', sub: ep, icon: 'search', disabled: !d, onclick: () => (finding = true) };
+    return { label: 'Смотреть', sub: ep, disabled: true, wait: true };
+  });
   const mobilePlay = $derived.by(() => {
     if (!c) return null;
     if (c.local) return { label: 'Смотреть на Nova', href: `/title/${c.local}` };
@@ -512,9 +526,9 @@
     if (first) return { label: resumeAt ? 'Продолжить' : 'Смотреть', href: `/watch/link/${first.id}`, note: resumeAt ? left(resumeAt.position, resumeAt.duration) : undefined };
     const found = firstFound;
     if (found) return { label: 'Смотреть', onclick: () => playFound(found) };
-    if (sourcePending) return { label: 'Готовим просмотр…', disabled: true };
-    if (otherSourceNeeded) return { label: 'Найти на другом источнике', onclick: () => (finding = true) };
-    return { label: 'Готовим просмотр…', disabled: true };
+    // Пока ищем видео - та же кнопка «Смотреть», только неактивная: подписи не скачут.
+    if (otherSourceNeeded) return { label: 'Найти видео', onclick: () => (finding = true) };
+    return { label: 'Смотреть', disabled: true, wait: true };
   });
 </script>
 
@@ -531,9 +545,9 @@
   {:else if firstFound}
     <button class="btn white {cls}" onclick={() => playFound(firstFound)}><Icon name="play" size={16} /> Смотреть</button>
   {:else if otherSourceNeeded}
-    <button class="btn white {cls}" disabled={!d} onclick={() => (finding = true)}><Icon name="search" size={16} /> Найти на другом источнике</button>
+    <button class="btn white {cls}" disabled={!d} onclick={() => (finding = true)}><Icon name="search" size={16} /> Найти видео</button>
   {:else}
-    <button class="btn white {cls}" disabled><Icon name="search" size={16} /> Готовим просмотр…</button>
+    <button class="btn white {cls} wait" disabled aria-busy="true"><Icon name="play" size={16} /> Смотреть</button>
   {/if}
 {/snippet}
 
@@ -574,26 +588,30 @@
     onrate={rateEpisode}
   >
     {#snippet actions()}
-      {@render watch('go')}
-      <button class="btn want" class:on={c?.mark === 'want'} aria-pressed={c?.mark === 'want'} disabled={!d} onclick={() => mark('want')}>
-        <Icon name={c?.mark === 'want' ? 'check' : 'plus'} size={16} /> Буду смотреть
-      </button>
-      {#if session.me?.manage}<button class="ib art-btn" onclick={() => (imdbArt = true)}><Icon name="image" size={16} /> Постер и фон</button>{/if}
-      <details class="series-more"><summary class="ib"><Icon name="menu" size={16} /> Ещё</summary><div class="iconbar">
+      <SeriesActions
+        go={seriesGo}
+        acts={[
+          { label: 'Буду смотреть', icon: 'plus', on: c?.mark === 'want', disabled: !d, onclick: () => mark('want') },
+          { label: 'Просмотрел', icon: 'check', on: c?.mark === 'watched', disabled: !d, onclick: () => mark('watched') },
+          { label: 'Вместе', icon: 'party', disabled: !d || roomBusy || (!first && !firstFound), onclick: together },
+        ]}
+      >
+        {#snippet more()}<div class="iconbar">
         <button class="ib" class:on={c?.mark === 'watching'} aria-pressed={c?.mark === 'watching'} aria-label="Смотрю" title="Смотрю" disabled={!d} onclick={() => mark('watching')}><Icon name="tv" size={16} /><span>Смотрю</span></button>
         <button class="ib" class:on={c?.mark === 'dropped'} aria-pressed={c?.mark === 'dropped'} disabled={!d} onclick={() => mark('dropped')}><Icon name="close" size={16} /><span>Забросил</span></button>
-        <button class="ib" class:on={c?.mark === 'watched'} aria-pressed={c?.mark === 'watched'} aria-label="Просмотрел" title="Просмотрел" disabled={!d} onclick={() => mark('watched')}><Icon name="check" size={16} /><span>Просмотрел</span></button>
         <button class="ib" class:on={isFavorite(`x:${c?.id}`)} aria-pressed={isFavorite(`x:${c?.id}`)} aria-label="Любимый" title="Любимый" disabled={!d} onclick={() => toggleFavorite(`x:${c?.id}`)}><Icon name="star" size={16} /><span>Любимый</span></button>
         {#if canWish || c?.wished}
           <button class="ib" class:on={c?.wished} aria-pressed={c?.wished} aria-label={c?.wished ? 'Попросили добавить на Nova' : 'Хочу на Nova'} title={c?.wished ? 'Попросили добавить на Nova' : 'Хочу на Nova'} disabled={!d} onclick={wish}><Icon name="mail" size={16} /><span>{c?.wished ? 'Попросили' : 'Хочу на Nova'}</span></button>
         {/if}
         <button class="ib" aria-label="В список" title="В список" aria-expanded={lists} disabled={!d} onclick={() => (lists = !lists)}><Icon name="list" size={16} /><span>В список</span></button>
-        <button class="ib" aria-label="Смотреть вместе" title="Смотреть вместе" disabled={!d || roomBusy || (!first && !firstFound)} onclick={together}><Icon name="party" size={16} /><span>Вместе</span></button>
         {#if c?.id.startsWith('tt')}<a class="ib" href="https://www.imdb.com/title/{c.id}/" target="_blank" rel="noopener noreferrer" aria-label="Открыть на IMDb" title="IMDb"><b class="imdb-s">IMDb</b></a>{/if}
         {#if session.me?.manage}
           <button class="ib" aria-label="Убрать из Nova" title="Убрать из Nova" onclick={removeTitle}><Icon name="trash" size={16} /><span>Убрать</span></button>
         {/if}
-      </div></details>
+      
+          {#if session.me?.manage}<button class="ib" aria-label="Постер и фон" title="Постер и фон" onclick={() => (imdbArt = true)}><Icon name="image" size={16} /><span>Постер и фон</span></button>{/if}
+        </div>{/snippet}
+      </SeriesActions>
     {/snippet}
     {#snippet extra()}
       {#if lists && d}
@@ -917,7 +935,7 @@
         <SourceStatus title={c.title} original={c.original} year={c.year} />
         <div class="retry">
           <button class="btn" onclick={() => retryKey++}><Icon name="refresh" size={16} /> Повторить</button>
-          <button class="btn" onclick={() => (finding = true)}><Icon name="search" size={16} /> Найти на другом источнике</button>
+          <button class="btn" onclick={() => (finding = true)}><Icon name="search" size={16} /> Найти видео</button>
         </div>
       </section>
     {/if}
@@ -935,7 +953,7 @@
 {/if}
 
 <style>
-  .series-more summary{list-style:none;cursor:pointer}.series-more summary::-webkit-details-marker{display:none}.series-more[open]{flex-basis:100%}.series-more .iconbar{padding:12px 0}.series-more{min-width:0}@media(max-width:640px){.series-more,.art-btn{display:none}}
+  @media(max-width:640px){.art-btn{display:none}}
   .retry { display: flex; flex-wrap: wrap; gap: 8px; }
   .cinema-stage { height: clamp(260px,60svh,680px); position: relative; margin: 0 calc(-1 * var(--gutter)) 32px; }
   .cinema-stage img { position:absolute; inset:0; width:100%; max-width:none; height:100%; object-fit:cover; object-position:center 30%; }
@@ -1813,4 +1831,7 @@
   }
   .glass:hover {
     background: #ffffff33;
-  }</style>
+  }  /* Видео ещё ищется: «Смотреть» неактивна и мягко дышит. */
+  :global(.btn.wait) { animation: waitBtn 1.6s ease-in-out infinite; }
+  @keyframes waitBtn { 50% { opacity: .55; } }
+</style>
