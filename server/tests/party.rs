@@ -514,6 +514,26 @@ async fn empty_room_starts_with_the_first_video_in_the_queue() {
     let info = host.json(&format!("/api/rooms/{room}")).await;
     assert!(info["current"].is_null());
     assert_eq!(info["queue"], json!([]));
+    // В пустую комнату тоже зовут (раньше - «Не найдено»: искали название несуществующего фильма).
+    let made = host
+        .send("POST", "/api/admin/users", json!({"login": "pustoy", "password": "пароль-12345", "name": "Пустой"}))
+        .await;
+    assert!(made.status().is_success());
+    // Профиль появляется при первом входе.
+    let mut guest = common::Client::new(format!("http://127.0.0.1:{}", running.app.ports.0));
+    assert!(
+        guest
+            .send("POST", "/api/auth/login", json!({"login":"pustoy","password":"пароль-12345"}))
+            .await
+            .status()
+            .is_success()
+    );
+    let pid = guest.json("/api/me").await["user"]["profile"]["id"].as_i64().expect("профиль гостя");
+    let inv = host.send("POST", &format!("/api/rooms/{room}/invite"), json!({"profileId": pid})).await;
+    assert!(inv.status().is_success(), "зовут в пустую комнату");
+    let body: String =
+        running.app.db.with(|c| c.query_row("SELECT body FROM messages WHERE to_id = ?", [pid], |r| r.get(0))).unwrap();
+    assert_eq!(body, format!("Зову смотреть вместе: /room/{room}"));
     assert!(host.send("POST", &format!("/api/rooms/{room}/queue"), json!({"fileId":9960})).await.status().is_success());
     let info = host.json(&format!("/api/rooms/{room}")).await;
     assert_eq!(info["state"]["fileId"], 9960, "первое видео хозяина сразу текущее");

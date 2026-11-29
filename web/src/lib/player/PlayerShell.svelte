@@ -131,6 +131,26 @@
   let muted = $state(false);
   let volumeControl:ReturnType<typeof createVolumeControl>|null=null;
   $effect(()=>{if(!video)return;const control=createVolumeControl(video);volumeControl=control;return()=>{control.destroy();volumeControl=null;};});
+  // Голосовой чат комнаты: пока говорит друг, фильм тише (`nova-voice-duck` из room/voice). Плавно, за 250 мс,
+  // громкость, выбранная человеком, не меняется.
+  let duckLevel = 1;
+  $effect(() => {
+    let raf = 0;
+    const onDuck = (e: Event) => {
+      const target = (e as CustomEvent<{ level: number }>).detail?.level ?? 1;
+      const from = duckLevel, t0 = performance.now();
+      cancelAnimationFrame(raf);
+      const step = (t: number) => {
+        const p = Math.min(1, (t - t0) / 250);
+        duckLevel = from + (target - from) * p;
+        try { if (video) video.volume = Math.min(1, volume) * duckLevel; } catch { /* iOS */ }
+        if (p < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    };
+    window.addEventListener('nova-voice-duck', onDuck);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('nova-voice-duck', onDuck); };
+  });
   let full = $state(false);
   let shown = $state(true);
   let dragging = $state(false);
@@ -427,7 +447,7 @@
   function onLoaded() {
     if (!video) return;
     try {
-      video.volume = Math.min(1,volume);
+      video.volume = Math.min(1,volume) * duckLevel;
     } catch {
       /* iOS не даёт менять громкость */
     }
@@ -754,7 +774,7 @@
     muted = volume === 0;
     say(requested>1&&volume<=1?'Браузер не поддерживает усиление звука':muted ? 'Звук выключен' : `Громкость ${Math.round(volume * 100)}%`);
     if (video) {
-      video.volume = Math.min(1,volume);
+      video.volume = Math.min(1,volume) * duckLevel;
       video.muted = muted;
     }
     try {

@@ -354,20 +354,24 @@ pub async fn invite(
     // Позвал - значит, может войти: чужой код комнаты никого не пускает.
     app.rooms.with(&id, |r| r.invited.insert(b.profile_id));
     let link = app.rooms.with(&id, |r| r.state.link_id).flatten();
-    let name: String = match link {
-        Some(l) => app.db.with(|c| c.query_row("SELECT label FROM links WHERE id = ?", [l], |r| r.get(0)))?,
-        None => app.db.with(|c| c.query_row("SELECT title FROM titles WHERE id = ?", [title], |r| r.get(0)))?,
+    // Пустая комната (видео ещё не выбрано) - без названия; ссылку могли удалить - тоже.
+    let name: Option<String> = match link {
+        Some(l) => {
+            app.db.with(|c| c.query_row("SELECT label FROM links WHERE id = ?", [l], |r| r.get(0)).optional())?
+        }
+        None if title > 0 => {
+            app.db.with(|c| c.query_row("SELECT title FROM titles WHERE id = ?", [title], |r| r.get(0)).optional())?
+        }
+        None => None,
+    };
+    let body = match name {
+        Some(n) => format!("Зову смотреть вместе «{n}»: /room/{id}"),
+        None => format!("Зову смотреть вместе: /room/{id}"),
     };
     app.db.with(|c| {
         c.execute(
             "INSERT INTO messages (from_id, to_id, body, title_id, created_at) VALUES (?, ?, ?, ?, ?)",
-            params![
-                me_id,
-                b.profile_id,
-                format!("Зову смотреть вместе «{name}»: /room/{id}"),
-                (title > 0).then_some(title),
-                now_ms()
-            ],
+            params![me_id, b.profile_id, body, (title > 0).then_some(title), now_ms()],
         )
     })?;
     Ok(Json(json!({"ok": true})))

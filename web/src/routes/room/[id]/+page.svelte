@@ -42,6 +42,17 @@
   let connection = $state('connecting');
   let text = $state('');
   let inviting = $state(false);
+  // Голос: первый раз спрашиваем, как человек слушает (наушники - без эхоподавления, звук фильма не портится).
+  let askMode = $state(false);
+  const linkNote = (id: number) => (voice?.links[id] === 'failed' ? ' · нет связи' : voice?.links[id] === 'retry' ? ' · переподключаемся' : '');
+  const lost = $derived(members.filter((m) => voice?.on && voice.links[m.id] === 'failed').map((m) => m.name));
+  function startVoice(mode?: 'phones' | 'speakers') {
+    if (!voice) return;
+    if (mode) voice.setMode(mode);
+    if (!voice.mode) return void (askMode = true);
+    askMode = false;
+    void voice.join();
+  }
   let friends = $state<Who[] | null>(null);
   let invited = $state<number[]>([]);
   let flying = $state<{ key: number; emoji: string; x: number; who: Who }[]>([]);
@@ -58,6 +69,15 @@
   });
   // Голосовой чат - заводится, когда пришёл снимок комнаты.
   let voice = $state<Voice | null>(null);
+  // Голос заводится, когда известно, кто я: по ссылке-приглашению комната часто приходит раньше профиля,
+  // и раньше кнопка «Голос» так и оставалась неактивной.
+  let voiceIds: number[] = [];
+  $effect(() => {
+    const me = session.me?.user.profile?.id;
+    if (!me || voice) return;
+    voice = new Voice(id, me);
+    voice.setIds(voiceIds);
+  });
 
   const listeners = new Set<(s: { playing: boolean; position: number }) => void>();
   /** Где сейчас должно быть видео: при «смотрим» место идёт дальше с момента события. */
@@ -98,9 +118,8 @@
       connection = 'online';
       const e = JSON.parse(m.data) as RoomEvent;
       if (e.type === 'snapshot') {
-        const me = session.me?.user.profile?.id;
-        if (me && !voice) voice = new Voice(room_, me);
-        voice?.setIds(e.voice ?? []);
+        voiceIds = e.voice ?? [];
+        voice?.setIds(voiceIds);
         titleId = e.titleId;
         ownerId = e.ownerId;
         queue = e.queue ?? [];
@@ -129,7 +148,7 @@
         fly(e.emoji, e.from);
         if (e.position != null) marks = [...marks.slice(-299), { position: e.position, emoji: e.emoji, from: e.from.id }];
       }
-      else if (e.type === 'voice') voice?.setIds(e.ids);
+      else if (e.type === 'voice') { voiceIds = e.ids; voice?.setIds(e.ids); }
       else if (e.type === 'signal' && e.to === session.me?.user.profile?.id) voice?.signal(e.from, e.data);
     };
     // Обрыв: EventSource переподключается сам; комнаты больше нет - сказать и не стучаться.
@@ -345,7 +364,7 @@
               <b><Icon name="party" size={16} /> Смотрим вместе</b>
               <span class="faces">
                 {#each members.slice(0,4) as m, i (m.id)}
-                  <span class="face" class:talk={voice?.speaking[m.id]} class:mic={voice?.ids.includes(m.id)} style:--i={i} title="{m.name}{voice?.ids.includes(m.id) ? ' · в голосовом чате' : ''}"><Avatar avatar={m.avatar} photo={m.photo} size={26} /></span>
+                  <span class="face" class:talk={voice?.speaking[m.id]} class:mic={voice?.ids.includes(m.id)} style:--i={i} title="{m.name}{voice?.ids.includes(m.id) ? ' · в голосовом чате' : ''}{linkNote(m.id)}"><Avatar avatar={m.avatar} photo={m.photo} size={26} /></span>
                 {/each}
                 {#if members.length>4}<span class="extra-members">+{members.length-4}</span>{/if}
               </span>
@@ -355,14 +374,22 @@
                 <button class="btn sm" class:off={voice.muted} aria-pressed={!voice.muted} onclick={() => voice?.toggleMute()} title={voice.muted ? 'Включить микрофон' : 'Выключить микрофон'}>
                   <Icon name={voice.muted ? 'mute' : 'audio'} size={14} /> {voice.muted ? 'Микрофон выкл.' : 'Говорю'}
                 </button>
+                <button class="btn sm ghost" title={voice.mode === 'phones' ? 'Сейчас: в наушниках - фильм звучит как обычно. Нажмите, если слушаете через динамики' : 'Сейчас: через динамики - друзья не слышат ваш фильм. Нажмите, если надели наушники'} onclick={() => voice?.setMode(voice.mode === 'phones' ? 'speakers' : 'phones')}>{voice.mode === 'phones' ? 'В наушниках' : 'Через динамики'}</button>
                 <button class="btn sm ghost" onclick={() => voice?.leave()}><Icon name="close" size={14} /> Выйти из голоса</button>
               {:else}
-                <button class="btn sm white" disabled={!voice || voice.busy} onclick={() => voice?.join()}><Icon name="audio" size={14} /> Голос{voice?.ids.length ? ` · ${voice.ids.length}` : ''}</button>
+                <button class="btn sm white" disabled={!voice || voice.busy} aria-expanded={askMode} onclick={() => startVoice()}><Icon name="audio" size={14} /> Голос{voice?.ids.length ? ` · ${voice.ids.length}` : ''}</button>
               {/if}
               <button class="btn sm" aria-expanded={inviting} onclick={openInvite}><Icon name="plus" size={14} /> Позвать</button>
               <button class="btn sm ghost" disabled={leaving} onclick={alone}><Icon name="user" size={14} /> Смотреть одному</button>
               <button class="btn sm ghost" onclick={copy}><Icon name={copied ? 'check' : 'link'} size={14} /> {copied ? 'Скопировано' : 'Ссылка'}</button>
             </div>
+            {#if askMode && !voice?.on}
+              <div class="vmode" role="group" aria-label="Как вы слушаете?">
+                <b>Как вы слушаете?</b>
+                <button onclick={() => startVoice('phones')}><span>В наушниках</span><small>Фильм звучит как обычно</small></button>
+                <button onclick={() => startVoice('speakers')}><span>Через динамики</span><small>Друзья не услышат ваш фильм</small></button>
+              </div>
+            {/if}
             {#if showRoomLink}<label class="room-link">Ссылка для приглашения <input class="input" readonly value={location.href} onclick={(e) => e.currentTarget.select()} /></label>{/if}
             {#if inviting}
               <ul class="invite">
@@ -430,6 +457,7 @@
               {/each}
             </ol>
             {#if voice?.error}<p class="error">{voice.error}</p>{/if}
+            {#if lost.length}<p class="error">Нет связи с {lost.join(', ')}: обычно помогает выйти из голоса и войти снова. Если не помогло - сеть не пускает прямое соединение.</p>{/if}
             {#if error}<p class="error">{error}</p>{/if}
             <form class="say" onsubmit={say}>
               <button class="btn sm icon ghost" type="button" aria-label="Отметить момент" title="Вставить текущее время - его можно нажать" onclick={stamp}><Icon name="clock" size={15} /></button>
@@ -443,7 +471,7 @@
         {#if members.length > 1}
           <ul class="seats" aria-label="Зрители в зале">
             {#each members.slice(0, 8) as m (m.id)}
-              <li class:talk={voice?.speaking[m.id]} class:mic={voice?.ids.includes(m.id)} title="{m.name}{voice?.ids.includes(m.id) ? ' · в голосовом чате' : ''}"><Avatar avatar={m.avatar} photo={m.photo} size={34} /><small>{m.name}</small></li>
+              <li class:talk={voice?.speaking[m.id]} class:mic={voice?.ids.includes(m.id)} data-link={voice?.links[m.id] ?? ''} title="{m.name}{voice?.ids.includes(m.id) ? ' · в голосовом чате' : ''}{linkNote(m.id)}"><Avatar avatar={m.avatar} photo={m.photo} size={34} /><small>{m.name}</small></li>
             {/each}
           </ul>
         {/if}
@@ -613,6 +641,39 @@
   }
   .tools .off {
     color: var(--danger);
+  }
+  .vmode {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .vmode b {
+    grid-column: 1 / -1;
+    font-size: 13px;
+  }
+  .vmode button {
+    display: grid;
+    gap: 2px;
+    text-align: left;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--surface-2, #1d1d21);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .vmode button:hover {
+    background: var(--surface-3, #26262b);
+  }
+  .vmode span {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .vmode small {
+    color: var(--muted);
+    font-size: 11.5px;
   }
   @keyframes pop {
     from {
@@ -920,5 +981,9 @@
     .fly { bottom: calc(var(--bottom-h, 90px) + 20px); }
     /* Размытие под чатом и реакциями на телефоне - лишняя работа видеокарте поверх видео: плотный фон. */
     .reacts, .side { backdrop-filter: none !important; background: #111114f2 !important; }
+  }
+  /* Телефон и узкое окно: чат лежит поверх кадра - столбик реакций прячем, пока он открыт (накрывал кнопки чата). */
+  @media (max-width: 800px), (max-height: 500px) {
+    .room:not(.closed) .reacts { opacity: 0; pointer-events: none; }
   }
 </style>
