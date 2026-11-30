@@ -594,6 +594,8 @@
           { label: 'Буду смотреть', icon: 'plus', on: c?.mark === 'want', disabled: !d, onclick: () => mark('want') },
           { label: 'Просмотрел', icon: 'check', on: c?.mark === 'watched', disabled: !d, onclick: () => mark('watched') },
           { label: 'Вместе', icon: 'party', disabled: !d || roomBusy || (!first && !firstFound), onclick: together },
+          // у хоста «Постер и фон» на виду (решение владельца 26.11), не под «Ещё»
+          ...(session.me?.manage ? [{ label: 'Постер и фон', icon: 'image' as const, onclick: () => (imdbArt = true) }] : []),
         ]}
       >
         {#snippet more()}<div class="iconbar">
@@ -608,8 +610,6 @@
         {#if session.me?.manage}
           <button class="ib" aria-label="Убрать из Nova" title="Убрать из Nova" onclick={removeTitle}><Icon name="trash" size={16} /><span>Убрать</span></button>
         {/if}
-      
-          {#if session.me?.manage}<button class="ib" aria-label="Постер и фон" title="Постер и фон" onclick={() => (imdbArt = true)}><Icon name="image" size={16} /><span>Постер и фон</span></button>{/if}
         </div>{/snippet}
       </SeriesActions>
     {/snippet}
