@@ -78,7 +78,9 @@
   .top10 ol { display: flex; gap: 10px; margin: 0; padding: 2px 0 6px; list-style: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
   .top10 ol::-webkit-scrollbar { display: none; }
   .top10 li { flex: none; display: flex; align-items: flex-end; }
-  .top10 .n { flex: none; width: 0.64em; margin-right: -0.06em; text-align: right; color: #000; font-size: clamp(100px, 10vw, 170px); font-weight: 800; line-height: 0.74; letter-spacing: -0.06em; -webkit-text-stroke: 2px #ffffffb8; paint-order: stroke fill; pointer-events: none; user-select: none; }
+  /* overflow: hidden - пустая строка шрифта под цифрой (line-height 0.74) торчала ниже ленты на ~30 px: лента становилась
+     прокручиваемой по вертикали, и Safari/окно на Mac не отдавали колесо странице. Сама цифра (от базовой линии вверх) не режется. */
+  .top10 .n { flex: none; overflow: hidden; width: 0.64em; margin-right: -0.06em; text-align: right; color: #000; font-size: clamp(100px, 10vw, 170px); font-weight: 800; line-height: 0.74; letter-spacing: -0.06em; -webkit-text-stroke: 2px #ffffffb8; paint-order: stroke fill; pointer-events: none; user-select: none; }
   .top10 li:nth-child(10) .n { width: 1.1em; letter-spacing: -0.1em; }
   .top10 a { position: relative; z-index: 1; flex: none; width: var(--pw, 170px); display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; color: #fff; font-weight: 700; text-align: center; box-shadow: 0 18px 40px -20px #000; }
   .top10 a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px #ffffffb0; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
