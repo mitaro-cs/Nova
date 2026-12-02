@@ -55,7 +55,9 @@
 
 {#snippet body()}
   <span class="art" class:ranked={rank !== null} style:background={c.poster ? undefined : placeholder(c.title)}>
-    {#if !loaded}<span class="ph"><i>{c.kind==='series'?'СЕРИАЛ':'ФИЛЬМ'}</i><b>{c.title}</b>{#if c.year}<small>{c.year}</small>{/if}</span>{/if}
+    <!-- Пока постер грузится - пустая рамка (название под постером и так есть); надпись - только когда картинки нет вовсе:
+         иначе на ещё не загруженных постерах она налезала на оценку, номер и «Скоро». -->
+    {#if !loaded}<span class="ph">{#if !source}<i>{c.kind==='series'?'СЕРИАЛ':'ФИЛЬМ'}</i><b>{c.title}</b>{#if c.year}<small>{c.year}</small>{/if}{/if}</span>{/if}
     {#if source}<img use:fadeIn use:ready src={artW(source, 342)} alt="" loading="lazy" decoding="async" width="342" height="513" onload={() => loaded = true} onerror={retryImage} />{/if}
     {#if c.rating}<span class="rate" class:low={c.rating < 7}>{c.rating.toFixed(1)}</span>{/if}
     {#if rank}<span class="rank">{rank}</span>{/if}

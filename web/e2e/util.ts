@@ -199,7 +199,10 @@ export async function stranger(name: string) {
   const { request } = await import('@playwright/test');
   const host = await request.newContext({ baseURL, storageState: join(import.meta.dirname, '.state.json'), extraHTTPHeaders: { 'x-fsfy': '1' } });
   const login = `u${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
-  const r = await host.post('/api/admin/users', { data: { name, login, password: 'пароль-12345' } });
+  // Имя занято (проекты phone/tablet/desktop идут подряд на одних данных) - то же имя с номером.
+  let r = await host.post('/api/admin/users', { data: { name, login, password: 'пароль-12345' } });
+  for (let n = 2; r.status() === 409 && (await r.text()).includes('name_taken') && n < 9; n++)
+    r = await host.post('/api/admin/users', { data: { name: `${name} ${n}`, login, password: 'пароль-12345' } });
   if (!r.ok()) throw new Error(`новый человек: ${r.status()} ${await r.text()}`);
   await host.dispose();
   const c = await request.newContext({ baseURL: publicURL, extraHTTPHeaders: { 'x-fsfy': '1' } });
