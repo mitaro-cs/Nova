@@ -173,7 +173,7 @@
 {#if show}
   <div class="intro" class:leaving aria-hidden="true">
     <canvas bind:this={canvas}></canvas>
-    <p class="word" bind:this={word}>NOVA{#if festive}<small>{wish}</small>{/if}</p>
+    <p class="word" class:big={festive} bind:this={word}>NOVA{#if festive}<small>{wish}</small>{/if}</p>
   </div>
 {/if}
 
@@ -209,6 +209,10 @@
     text-align: center;
     opacity: 0;
     animation: word 0.8s ease-out 2s both;
+  }
+  /* Новогодняя: NOVA чуть крупнее (просьба владельца 02.12). */
+  .word.big {
+    font-size: clamp(18px, 2.1vw, 28px);
   }
   .word small {
     display: block;
