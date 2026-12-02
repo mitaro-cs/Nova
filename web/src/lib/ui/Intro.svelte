@@ -116,7 +116,7 @@
         }
         ctx.globalAlpha = 1;
         if (t > TOTAL - 0.6 && !leaving) leaving = true;
-        if (t < TOTAL) raf = requestAnimationFrame(tick);
+        if (t < TOTAL) raf = requestAnimationFrame(safe);
         else show = false;
         return;
       }
@@ -138,11 +138,22 @@
       ctx.drawImage(mask, geo.x, geo.y, geo.w, geo.h);
       ctx.globalCompositeOperation = 'source-over';
       if (t > TOTAL - 0.6 && !leaving) leaving = true;
-      if (t < TOTAL) raf = requestAnimationFrame(tick);
+      if (t < TOTAL) raf = requestAnimationFrame(safe);
       else show = false;
     };
-    raf = requestAnimationFrame(tick);
+    // Ошибка в кадре (на каком-нибудь браузере) не должна оставлять чёрный экран: заставка просто уходит.
+    const safe = (now: number) => {
+      try {
+        tick(now);
+      } catch {
+        show = false;
+      }
+    };
+    // И даже если кадры перестали приходить - через TOTAL + 1 с заставки нет (запасной выход, ещё есть CSS ниже).
+    const bail = setTimeout(() => (show = false), (TOTAL + 1) * 1000);
+    raf = requestAnimationFrame(safe);
     return () => {
+      clearTimeout(bail);
       cancelAnimationFrame(raf);
       removeEventListener('resize', fit);
     };
@@ -185,6 +196,14 @@
     background: #000;
     pointer-events: none;
     transition: opacity 0.6s ease-in;
+    /* Запасной выход без JS: через 5 с слой гаснет и пропадает сам (телефон с чёрным экраном 02.12). */
+    animation: intro-gone 0.4s ease-in 5s forwards;
+  }
+  @keyframes intro-gone {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
   }
   .intro.leaving {
     opacity: 0;
