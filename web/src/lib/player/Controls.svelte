@@ -5,6 +5,7 @@
   import Seekbar from './Seekbar.svelte';
   import { fade } from 'svelte/transition';
   import { pauseHeading, playbackHeading } from './title';
+  import { holidayOn, pauseWish } from '$lib/holiday.svelte';
 
   // Органы управления - вариант A «Кинотеатр» (выбор владельца, 23.11): сверху всегда название, снизу тонкая полоса
   // перемотки; под ней слева пауза, ±10 с и время, справа одна строка значков с подписями при наведении (звук, озвучка,
@@ -155,7 +156,7 @@
   <!-- Пока перематывают, крупное название уходит: виден кадр, на который встаёт видео. -->
   {@const ph = pauseHeading(title, episode, season, episodeNo)}
   <div class="paused" class:away={scrub || moved} aria-label="Пауза" out:fade={{ duration: 220 }}>
-    <small>Пауза</small>
+    <small>Пауза{#if holidayOn()} · {pauseWish()}{/if}</small>
     <h2>{ph.name}</h2>
     {#if ph.sub}<p>{ph.sub}</p>{/if}
     <div class="row"><button class="go" type="button" onclick={ontoggle}><Icon name="play" size={18} /> Продолжить</button>{#if duration > time}<span class="left">Осталось {Math.max(1, Math.round((duration - time) / 60))} мин</span>{/if}</div>

@@ -100,7 +100,9 @@ impl Imdb {
             match res {
                 Ok(r) if r.status().is_success() => {
                     let v: Value = r.json().await?;
-                    if v["data"][field].is_object() {
+                    // Объект (`title`, `chartTitles`) или список (`titles(ids:)` - франшизы и «Новогоднее кино»): раньше
+                    // список считался пустым ответом, и недостающие фильмы не подтягивались.
+                    if v["data"][field].is_object() || v["data"][field].is_array() {
                         return Ok(v["data"][field].clone());
                     }
                     last = anyhow::anyhow!("IMDb: {}", v["errors"][0]["message"].as_str().unwrap_or("пустой ответ"));

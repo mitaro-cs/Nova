@@ -6,6 +6,7 @@
   import { lockZoom, restoreScroll, scrolledBy, touchShell } from '$lib/scroll';
   import Loading from '$lib/ui/Loading.svelte';
   import { applyMotion } from '$lib/motion';
+  import { holidayOn } from '$lib/holiday.svelte';
   import { installDiag } from '$lib/diag';
   import { page, navigating } from '$app/state';
   import Ask from '$lib/ui/Ask.svelte';
@@ -98,6 +99,30 @@
       /* без хранилища - покажем */
     }
     if (!seen) void import('$lib/ui/Intro.svelte').then((m) => (IntroView = m.default));
+  });
+  // Салют «Праздника» в полночь 1 января: таймер ставится только 31 декабря, код салюта грузится к самой полночи.
+  // Один раз за год (`nova-salute-<год>`), не поверх фильма и комнаты. `?salute` - показать сразу (проверка вида).
+  let SaluteView = $state<Component<any> | null>(null);
+  const showSalute = () => void import('$lib/ui/Salute.svelte').then((m) => (SaluteView = m.default));
+  $effect(() => {
+    if (!holidayOn()) return;
+    if (page.url.searchParams.has('salute')) return showSalute();
+    const now = new Date();
+    if (now.getMonth() !== 11 || now.getDate() !== 31) return;
+    const year = now.getFullYear() + 1;
+    const key = `nova-salute-${year}`;
+    const t = setTimeout(() => {
+      try {
+        if (localStorage.getItem(key)) return;
+        localStorage.setItem(key, '1');
+      } catch {
+        /* без хранилища - покажем */
+      }
+      const p = location.pathname;
+      if (p.startsWith('/watch') || p.startsWith('/room')) return;
+      showSalute();
+    }, new Date(year, 0, 1).getTime() - now.getTime());
+    return () => clearTimeout(t);
   });
   // Место на странице - на всех устройствах (25.11): «Назад» и возврат на раздел вкладкой (Главная, Подбор, Каталог,
   // Моё, Поиск, профиль) открывают то же место, остальные переходы - сверху. Повторный клик по своей вкладке - наверх.
@@ -204,6 +229,7 @@
      где своей шапки нет (`bare`), и раньше экскурсия там просто исчезала. Грузятся только у вошедшего. -->
 {#if GuideView}<GuideView />{/if}
 {#if TourView}<TourView />{/if}
+{#if SaluteView}<SaluteView done={() => (SaluteView = null)} />{/if}
 
 <style>
   .navigation-progress { position:fixed;z-index:1000;top:0;left:0;width:40%;height:2px;background:#fff;box-shadow:0 0 8px #ffffff50;animation:navigation-slide .7s ease-in-out infinite alternate;pointer-events:none; }

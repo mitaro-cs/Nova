@@ -10,6 +10,7 @@
   import { loadMe, session } from '$lib/session.svelte';
   import DecorEditor from '$lib/profile/DecorEditor.svelte';
   import { motionOn, setMotion } from '$lib/motion';
+  import { holiday, setHoliday } from '$lib/holiday.svelte';
   import Avatar from '$lib/ui/Avatar.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import Availability from '$lib/account/Availability.svelte';
@@ -27,6 +28,7 @@
   let uploading = $state(false);
   let tab = $state<'style' | 'account' | 'playback'>('style');
   let motion = $state(motionOn());
+  let festive = $state(holiday.wanted);
   let trailers = $state((() => { try { return !trailersOff(); } catch { return true; } })());
   $effect(()=>{const requested=page.url.searchParams.get('tab');if(requested==='account'||requested==='style'||requested==='playback')tab=requested;});
 
@@ -167,6 +169,15 @@
         <span>Плавные переходы, всплывающие ряды, плывущие постеры. Выключите, если компьютер слабый.</span>
       </label>
     </section>
+    {#if holiday.season}
+    <section class="rw-block pane">
+      <h2 class="rw-h2">Новогоднее оформление</h2>
+      <label class="switch">
+        <input type="checkbox" bind:checked={festive} onchange={() => setHoliday(festive)} />
+        <span>Гирлянда над шапкой, снег на главной, отсчёт до Нового года и салют в полночь. До 14 января.</span>
+      </label>
+    </section>
+    {/if}
     <section class="rw-block pane">
       <h2 class="rw-h2">Трейлеры в герое</h2>
       <label class="switch">

@@ -9,6 +9,8 @@
   import Avatar from './Avatar.svelte';
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
+  import Garland from './Garland.svelte';
+  import { countdown, holidayOn } from '$lib/holiday.svelte';
 
   // Шапка: слева знак, справа колокольчик (просьбы дружбы, сообщения, просьбы зрителей) и у хоста «добавить».
   // Разделы на телефоне и планшете - панель из пяти вкладок внизу: Главная, Подбор, Каталог, Подборки, Профиль (поиск -
@@ -109,6 +111,7 @@
 </script>
 
 <header class:scrolled class:home={path === "/"} class:detail={path.startsWith("/title/") || path.startsWith("/ext/")}>
+  {#if holidayOn()}<Garland />{/if}
   <a href="/" class="brand" aria-label="На главную"><Logo /></a>
 
   <nav class="pills" aria-label="Разделы кинотеатра" bind:this={navEl}>
@@ -125,6 +128,7 @@
   </form>
 
   <div class="right">
+    {#if holidayOn()}<span class="ny">{countdown()}</span>{/if}
     <a class="round srch" href="/search" aria-label="Поиск" title="Поиск"><Icon name="search" size={21} /></a>
     <button class="round bell" aria-label={news ? `Уведомления: ${news}` : 'Уведомления'} title="Уведомления" aria-expanded={menu} onclick={() => (menu = !menu)}>
       <Icon name="bell" size={22} />{#if news}<i class="dot"></i>{/if}
@@ -240,6 +244,9 @@
     }
   }
 
+  /* Отсчёт до Нового года («Праздник»): капсула, только на широком окне. */
+  .ny { display: none; padding: 7px 14px; border-radius: 999px; background: #ffffff14; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  @media (min-width: 1280px) { .ny { display: inline-block; } }
   .right {
     justify-self: end;
     display: flex;

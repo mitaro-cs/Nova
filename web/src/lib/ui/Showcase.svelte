@@ -13,6 +13,8 @@
   import type { Component } from 'svelte';
   import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
+  import Snow from './Snow.svelte';
+  import { holidayOn } from '$lib/holiday.svelte';
 
   type Item = { card?: Card; ext?: ExtCard };
   let { items }: { items: Item[] } = $props();
@@ -208,6 +210,7 @@
           {#if Trailer && s.r === 0}<Trailer card={s.it.card} ext={s.it.ext} bind:active={trailerOn} />{/if}
           <div class="shade"></div>
           <div class="dim"></div>
+          {#if s.r === 0 && holidayOn()}<Snow count={40} />{/if}
           {#if s.r === 0}
             <div class="copies">{#key `${card.id}:${trailerOn}`}<div class="copy" class:mini={trailerOn} in:fly|global={{ y: 14, duration: trailerOn ? 500 : 650, delay: trailerOn ? 120 : 380, easing: cubicOut }} out:fade|global={{ duration: 120 }}>
               <span class="eyebrow">{eyebrow}</span>

@@ -5,6 +5,7 @@
   import { api } from '$lib/api';
   import { catalog, loadCatalog } from '$lib/catalog.svelte';
   import PosterRow from '$lib/discover/PosterRow.svelte';
+  import { holidayOn } from '$lib/holiday.svelte';
   import { extSheet } from '$lib/discover/sheet.svelte';
   import type { Card, ExtCard, Marks, ResumeItem } from '$lib/types';
   import ContinueRow from '$lib/ui/ContinueRow.svelte';
@@ -220,8 +221,9 @@
     <div class="rows">
       {#if tab === 'home'}
         {#if sectionResumes.length}<ContinueRow items={sectionResumes} />{:else if resumeFailed}{#each rows.filter((r) => r.key === 'continue') as row (row.key)}<Shelf title={row.title} items={row.items} eager droppable />{/each}{/if}
+        {#if theme?.key === 'newyear' && theme.items.length}<PosterRow title={theme.title} note={theme.subtitle} items={theme.items} ribbon={holidayOn() ? 'Новый год' : null} />{/if}
         {#if top.length >= 3}<TopTen items={top} />{/if}
-        {#if theme?.items.length}<PosterRow title={theme.title} note={theme.subtitle || 'тема недели'} items={theme.items} />{/if}
+        {#if theme?.items.length && theme.key !== 'newyear'}<PosterRow title={theme.title} note={theme.subtitle || 'тема недели'} items={theme.items} />{/if}
         {#if recommended.length}<PosterRow title="Вам может понравиться" note="По любимым жанрам и фильмам" items={recommended} />{/if}
         {#if rewatch.length}<PosterRow title="Хотите пересмотреть?" items={rewatch} />{/if}
         {#if going.length}<PosterRow title="Смотрю сейчас" items={going} />{/if}

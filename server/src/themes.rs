@@ -20,6 +20,58 @@ pub enum From {
     Director(&'static str),
     /// Страны производства (у IMDb СССР - `SUHH`, не `SU`).
     Countries(&'static [&'static str]),
+    /// Готовый список id IMDb (по порядку), недостающие - с IMDb.
+    Titles(&'static [&'static str]),
+}
+
+/// «Новогоднее кино» (праздничное оформление, 2.1.18): фильмы, под которые встречают Новый год. Id проверены
+/// подсказками IMDb 02.12.2026. Тот же список считает значок «Новогодний марафон» (`api/profile`).
+pub const NEW_YEAR: &[&str] = &[
+    "tt0073179", // Ирония судьбы, или С лёгким паром!
+    "tt0099785", // Один дома
+    "tt0083730", // Чародеи
+    "tt0049397", // Карнавальная ночь
+    "tt0314331", // Реальная любовь
+    "tt1782568", // Ёлки
+    "tt0104431", // Один дома 2
+    "tt0319343", // Эльф
+    "tt0338348", // Полярный экспресс
+    "tt0170016", // Гринч - похититель Рождества
+    "tt0457939", // Отпуск по обмену
+    "tt4729430", // Клаус
+    "tt0038650", // Эта замечательная жизнь
+    "tt0097958", // Рождественские каникулы
+    "tt0070233", // Иван Васильевич меняет профессию
+    "tt0058374", // Морозко
+    "tt0107688", // Кошмар перед Рождеством
+    "tt1067106", // Рождественская история
+    "tt0087363", // Гремлины
+    "tt1430607", // Секретная служба Санта-Клауса
+    "tt0116705", // Подарок на Рождество
+    "tt8623904", // Рождество на двоих
+    "tt0095016", // Крепкий орешек
+    "tt0987918", // Ирония судьбы. Продолжение
+];
+
+/// Праздничный сезон: с 1 декабря по 14 января (как и оформление интерфейса, `web/src/lib/holiday.svelte.ts`).
+pub fn new_year_season(ms: i64) -> bool {
+    let ymd = discover::ymd(ms);
+    let (m, d): (u32, u32) = (ymd[5..7].parse().unwrap_or(1), ymd[8..10].parse().unwrap_or(1));
+    m == 12 || (m == 1 && d <= 14)
+}
+
+/// Начало сезона (1 декабря, мс Unix), в который попадает `ms`, - или последнего прошедшего.
+pub fn new_year_start(ms: i64) -> i64 {
+    let ymd = discover::ymd(ms);
+    let y: i64 = ymd[..4].parse().unwrap_or(1970);
+    let m: u32 = ymd[5..7].parse().unwrap_or(1);
+    let year = if m == 12 { y } else { y - 1 };
+    // 1 декабря `year`: дни от 1970-01-01 (Хиннант, март - первый месяц года).
+    let era = year.div_euclid(400);
+    let yoe = year - era * 400;
+    let doy = (153 * 9 + 2) / 5; // декабрь - десятый месяц от марта, 1-е число
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    (era * 146_097 + doe - 719_468) * 86_400_000
 }
 
 pub struct Theme {
@@ -50,19 +102,21 @@ pub const THEMES: &[Theme] = &[
     t("thriller", "Неделя триллеров", "Не отрываясь до титров", From::Genre("Thriller")),
     t("horror", "Неделя ужасов", "К Хэллоуину - со светом", From::Genre("Horror")),
     t("family", "Новогодние каникулы", "Семейное кино на праздники", From::Genre("Family")),
+    t("newyear", "Новогоднее кино", "Под которые встречают Новый год", From::Titles(NEW_YEAR)),
 ];
 
-/// Тема по дате (мс Unix): последняя неделя октября - ужасы, с 24 декабря по 8 января - семейное,
-/// иначе по номеру недели по кругу (без этих двух).
+/// Тема по дате (мс Unix): последняя неделя октября - ужасы, с 1 декабря по 14 января - новогоднее кино,
+/// иначе по номеру недели по кругу (без праздничных).
 pub fn auto(ms: i64) -> &'static Theme {
     let ymd = discover::ymd(ms);
     let (m, d): (u32, u32) = (ymd[5..7].parse().unwrap_or(1), ymd[8..10].parse().unwrap_or(1));
     let key = if m == 10 && d >= 25 {
         "horror"
-    } else if (m == 12 && d >= 24) || (m == 1 && d <= 8) {
-        "family"
+    } else if new_year_season(ms) {
+        "newyear"
     } else {
-        let regular: Vec<&Theme> = THEMES.iter().filter(|t| t.key != "horror" && t.key != "family").collect();
+        let regular: Vec<&Theme> =
+            THEMES.iter().filter(|t| !["horror", "family", "newyear"].contains(&t.key)).collect();
         // Недели - с понедельника: 1 января 1970 - четверг.
         let week = (ms.div_euclid(86_400_000) + 3).div_euclid(7) as usize;
         return regular[week % regular.len()];
@@ -146,6 +200,15 @@ pub async fn current(app: &Arc<App>) -> anyhow::Result<Current> {
             discover::search_cached(app, &format!("theme:{}", theme.key), &src).await?
         }
         From::Director(id) => director_ids(app, id).await?,
+        From::Titles(list) => {
+            let ids: Vec<String> = list.iter().map(|s| (*s).to_string()).collect();
+            crate::franchise::fill(app, &ids).await;
+            // Только те, что уже есть в ленте (IMDb не ответил - покажем, что успели).
+            app.db.with(|c| {
+                let mut st = c.prepare("SELECT 1 FROM ext_titles WHERE id = ?")?;
+                Ok::<_, rusqlite::Error>(ids.into_iter().filter(|id| st.exists([id]).unwrap_or(false)).collect())
+            })?
+        }
     };
     Ok(Current {
         key: theme.key.into(),
@@ -188,13 +251,27 @@ mod tests {
     fn auto_theme_by_date() {
         assert_eq!(discover::ymd(ms(2026, 10, 28)), "2026-10-28");
         assert_eq!(auto(ms(2026, 10, 28)).key, "horror", "Хэллоуин");
-        assert_eq!(auto(ms(2026, 12, 31)).key, "family", "Новый год");
-        assert_eq!(auto(ms(2027, 1, 5)).key, "family");
+        assert_eq!(auto(ms(2026, 12, 31)).key, "newyear", "Новый год");
+        assert_eq!(auto(ms(2026, 12, 1)).key, "newyear");
+        assert_eq!(auto(ms(2027, 1, 14)).key, "newyear");
+        assert_ne!(auto(ms(2027, 1, 15)).key, "newyear");
+        assert_ne!(auto(ms(2026, 11, 30)).key, "newyear");
         let a = auto(ms(2026, 3, 2)).key;
         let b = auto(ms(2026, 3, 9)).key;
         assert_ne!(a, b, "каждую неделю - новая");
         assert_eq!(auto(ms(2026, 3, 3)).key, auto(ms(2026, 3, 4)).key, "внутри недели - одна");
-        assert!(!["horror", "family"].contains(&a));
+        assert!(!["horror", "family", "newyear"].contains(&a));
         assert_eq!(THEMES.iter().map(|t| t.key).collect::<std::collections::HashSet<_>>().len(), THEMES.len());
+    }
+
+    #[test]
+    fn new_year_season_start() {
+        let dec1 = ms(2026, 12, 1) - 12 * 3_600_000;
+        assert_eq!(discover::ymd(new_year_start(ms(2026, 12, 20))), "2026-12-01");
+        assert_eq!(new_year_start(ms(2026, 12, 20)), dec1);
+        assert_eq!(new_year_start(ms(2027, 1, 10)), dec1, "январь - сезон с прошлого декабря");
+        assert_eq!(discover::ymd(new_year_start(ms(2027, 6, 1))), "2026-12-01");
+        assert!(new_year_season(ms(2027, 1, 14)) && !new_year_season(ms(2027, 1, 15)));
+        assert_eq!(NEW_YEAR.iter().collect::<std::collections::HashSet<_>>().len(), NEW_YEAR.len());
     }
 }

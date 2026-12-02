@@ -104,7 +104,7 @@ const TITLES: &str = r#"query T($ids: [ID!]!) { titles(ids: $ids) {
 } }"#;
 
 /// Фильмов серии нет в ленте - взять с IMDb (до 50 за раз) и постеры к себе.
-async fn fill(app: &Arc<App>, ids: &[String]) {
+pub(crate) async fn fill(app: &Arc<App>, ids: &[String]) {
     let missing: Vec<String> = ids
         .iter()
         .filter(|id| {

@@ -94,6 +94,23 @@ pub fn stats(app: &App, id: i64, now: i64, tz_min: i64) -> ApiResult<Value> {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
             )
         })?;
+    // «Новогодний марафон»: сколько фильмов из «Новогоднего кино» досмотрено с 1 декабря этого сезона.
+    let season = crate::themes::new_year_start(now);
+    let ny_list = serde_json::to_string(crate::themes::NEW_YEAR).unwrap_or_default();
+    let holiday: i64 = app.db.with(|c| {
+        c.query_row(
+            "SELECT COUNT(DISTINCT x) FROM (
+               SELECT t.imdb_id x FROM titles t JOIN json_each(?3) j ON j.value = t.imdb_id
+                 WHERE EXISTS (SELECT 1 FROM watched w WHERE w.title_id = t.id AND w.profile_id = ?1 AND w.at >= ?2)
+                    OR EXISTS (SELECT 1 FROM progress p JOIN files f ON f.id = p.file_id
+                               WHERE f.title_id = t.id AND p.profile_id = ?1 AND p.done = 1 AND p.updated_at >= ?2)
+               UNION ALL
+               SELECT m.ext_id FROM ext_marks m JOIN json_each(?3) j ON j.value = m.ext_id
+                 WHERE m.profile_id = ?1 AND m.status = 'watched' AND m.at >= ?2)",
+            params![id, season, ny_list],
+            |r| r.get(0),
+        )
+    })?;
     // Источники по ссылке раньше вовсе не попадали в статистику. Несколько источников одной
     // серии считаем один раз; фильм, уже учтённый через локальный файл, не дублируем.
     let external_minutes: f64 = app.db.with(|c| {
@@ -278,6 +295,7 @@ pub fn stats(app: &App, id: i64, now: i64, tz_min: i64) -> ApiResult<Value> {
         "hours": ((minutes + external_minutes) / 60.0 * 10.0).round() / 10.0,
         "movies": movies + external_movies, "episodes": episodes + external_episodes, "series": series + external_series, "reviews": reviews, "friends": friends,
         "outside": outside,
+        "holiday": holiday,
         "genres": genres.into_iter().map(|(g, n)| json!({"genre": g, "count": n})).collect::<Vec<_>>(),
         "months": months,
         "monthLabels": labels,

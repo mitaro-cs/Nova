@@ -14,7 +14,8 @@
     ranked = false,
     i = 0,
     note = null,
-  }: { title: string; items: Tile[] | ExtCard[]; href?: string | null; ranked?: boolean; i?: number; note?: string | null } = $props();
+    ribbon = null,
+  }: { title: string; items: Tile[] | ExtCard[]; href?: string | null; ranked?: boolean; i?: number; note?: string | null; ribbon?: string | null } = $props();
 
   // Элемент - карточка ленты или {ext | card} из «Буду смотреть» и списков.
   const key = (t: Tile, n: number) => `${t.person?.id ?? ''}:${t.ext ? t.ext.id : `t${t.card?.id}`}:${t.person ? n : ''}`;
@@ -61,7 +62,7 @@
             {#if t.label}<small class="lbl">{t.label}</small>{/if}
           </div>
         {:else}
-          <Poster card={t.ext} local={t.card ?? null} rank={ranked ? n + 1 : null} />
+          <Poster card={t.ext} local={t.card ?? null} rank={ranked ? n + 1 : null} {ribbon} />
         {/if}
       {/each}
     </div>

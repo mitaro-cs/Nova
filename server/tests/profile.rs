@@ -208,3 +208,39 @@ async fn favorite_actors_limit_and_cleanup() {
     let long = "я".repeat(81);
     assert_eq!(anna.send("PATCH", "/api/me/profile", json!({"actors": [long]})).await.status(), 400);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn new_year_marathon_counts_this_season_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let (running, _host) = common::start(dir.path()).await;
+    let app = running.app.clone();
+    let public = format!("http://127.0.0.1:{}", app.ports.0);
+    // «Один дома» и «Эльф» - из «Новогоднего кино», «Метрополис» - нет.
+    fsfy::discover::upsert(
+        &app,
+        &[ext("tt0099785", "Один дома", 1990), ext("tt0319343", "Эльф", 2003), ext("tt0017136", "Метрополис", 1927)],
+    )
+    .unwrap();
+    let (mut anna, pa) = signup(&public, "anna-ny").await;
+    for id in ["tt0099785", "tt0319343", "tt0017136"] {
+        anna.send("PUT", &format!("/api/discover/title/{id}/mark"), json!({"status": "watched"})).await;
+    }
+    let now = fsfy::util::now_ms();
+    let start = fsfy::themes::new_year_start(now);
+    // «Эльф» досмотрен до начала сезона - в марафон не идёт.
+    app.db
+        .with(|c| {
+            c.execute(
+                "UPDATE ext_marks SET at = ?1 WHERE profile_id = ?2 AND ext_id IN ('tt0099785', 'tt0017136')",
+                rusqlite::params![start + 3_600_000, pa],
+            )?;
+            c.execute(
+                "UPDATE ext_marks SET at = ?1 WHERE profile_id = ?2 AND ext_id = 'tt0319343'",
+                rusqlite::params![start - 3_600_000, pa],
+            )
+        })
+        .unwrap();
+    let page = anna.json(&format!("/api/members/{pa}?tz=0")).await;
+    assert_eq!(page["stats"]["holiday"], 1, "только новогодние фильмы этого сезона");
+    running.shutdown().await;
+}

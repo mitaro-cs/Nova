@@ -466,6 +466,8 @@ export interface ProfileStats {
   reviews: number;
   friends: number;
   outside: number;
+  /** Фильмов из «Новогоднего кино», досмотренных с 1 декабря этого сезона (значок «Новогодний марафон»). */
+  holiday?: number;
   watched: number;
   /** Доля зрителей Nova, которые смотрят меньше (в процентах); null - сравнивать не с кем. */
   better?: number | null;

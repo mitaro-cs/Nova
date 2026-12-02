@@ -256,6 +256,26 @@ p {
 .film {
   height: 74vh;
 }
+/* «Праздник»: снег на баннере главной (только transform и opacity). */
+.hero .snow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero .snow i {
+  position: absolute;
+  top: -1rem;
+  border-radius: 50%;
+  background: #fff;
+  -webkit-animation: tv-fall linear infinite;
+  animation: tv-fall linear infinite;
+}
+@-webkit-keyframes tv-fall { to { -webkit-transform: translate3d(1.5rem, 70vh, 0); transform: translate3d(1.5rem, 70vh, 0); } }
+@keyframes tv-fall { to { -webkit-transform: translate3d(1.5rem, 70vh, 0); transform: translate3d(1.5rem, 70vh, 0); } }
 /* «Витрина»: баннер главной - скруглённая карточка с полями, а не кадр на весь экран. */
 .hero {
   margin: 0 4rem;

@@ -14,9 +14,10 @@
     card,
     local = null,
     rank = null,
+    ribbon = null,
     i = null,
     marks = true,
-  }: { card?: ExtCard; local?: Card | null; rank?: number | null; i?: number | null; marks?: boolean } = $props();
+  }: { card?: ExtCard; local?: Card | null; rank?: number | null; i?: number | null; marks?: boolean; ribbon?: string | null } = $props();
 
   const c = $derived(
     local
@@ -58,6 +59,7 @@
     {#if source}<img use:fadeIn use:ready src={artW(source, 342)} alt="" loading="lazy" decoding="async" width="342" height="513" onload={() => loaded = true} onerror={retryImage} />{/if}
     {#if c.rating}<span class="rate" class:low={c.rating < 7}>{c.rating.toFixed(1)}</span>{/if}
     {#if rank}<span class="rank">{rank}</span>{/if}
+    {#if ribbon}<span class="ribbon">{ribbon}</span>{/if}
     {#if c.here}<span class="here">Есть у нас</span>{/if}
     {#if soon}<span class="soon">Скоро</span>{/if}
   </span>
@@ -158,6 +160,8 @@
   .ph small { font-size: 12px; color: #ffffffa0; }
   .ph > * { position: relative; z-index: 1; }
   .ranked .ph { bottom: 60px; }
+  /* Ленточка подборки («Новый год» у «Новогоднего кино»): белая, от левого края. */
+  .ribbon { position: absolute; left: 0; bottom: 12px; z-index: 2; padding: 3px 10px 3px 8px; border-radius: 0 999px 999px 0; background: #fff; color: #000; font-size: 11px; font-weight: 800; pointer-events: none; }
   .rank {
     position: absolute;
     left: 8px;

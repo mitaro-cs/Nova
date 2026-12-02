@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Logo from './Logo.svelte';
+  import Snow from './Snow.svelte';
+  import { holidayOn } from '$lib/holiday.svelte';
 
   // Вход и регистрация: за формой - стена постеров популярного с IMDb, колонки плавно плывут
   // вверх (каждая со своей скоростью), сверху медленно дышат цветные пятна. Только
@@ -42,6 +44,7 @@
   <div class="glow a" aria-hidden="true"></div>
   <div class="glow b" aria-hidden="true"></div>
   <div class="veil" aria-hidden="true"></div>
+  {#if holidayOn()}<div class="flakes"><Snow count={50} /></div>{/if}
 
   <div class="box card">
     <div class="logo"><Logo /></div>
@@ -146,6 +149,12 @@
   }
 
   /* Вокруг формы темнее - текст читается на любом постере. */
+  .flakes {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
   .veil {
     position: absolute;
     inset: 0;

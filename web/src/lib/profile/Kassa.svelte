@@ -11,6 +11,8 @@
   import Badge from './Badge.svelte';
   import FavActors from './FavActors.svelte';
   import { GOALS, nextGoalOf } from './level';
+  import { holidayOn } from '$lib/holiday.svelte';
+  const MARATHON = 5;
   import type { ProfilePage } from './types';
 
   // Вкладка «Профиль» - «Касса кинотеатра» (выбор владельца, 23.11): значки-«цветки» друг за другом, веер билетов
@@ -182,6 +184,14 @@
           {/each}
         </ul>
         {#if nextGoal}<p class="next">Дальше: {nextGoal}</p>{/if}
+        {#if holidayOn() && s?.holiday != null}
+          {@const n = Math.min(MARATHON, s.holiday)}
+          <div class="ny" class:got={n >= MARATHON} title="5 фильмов из «Новогоднего кино» с 1 декабря по 14 января">
+            <span class="flake"><Icon name="snowflake" size={26} /></span>
+            <span><b>Новогодний марафон</b><small>{n >= MARATHON ? 'Получен - с праздником!' : `${n} из ${MARATHON} новогодних фильмов`}</small>
+              <i class="steps" aria-hidden="true">{#each Array.from({ length: MARATHON }, (_, k) => k) as k (k)}<em class:on={k < n}></em>{/each}</i></span>
+          </div>
+        {/if}
       </section>
     {/if}
 
@@ -288,6 +298,15 @@
   .medals li:not(.got) b { color: #8c8c96; }
   .medals small { color: #8c8c96; font-size: 10.5px; line-height: 1.25; }
   .next { margin: 12px 0 0; color: #a1a1aa; font-size: 12px; }
+  /* Сезонный значок «Праздника»: под сеткой, широкой строкой с ходом 5 шагов. */
+  .ny { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; margin-top: 14px; padding: 12px; border-radius: 16px; background: #ffffff0d; }
+  .ny .flake { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #ffffff1a; color: #fff; }
+  .ny.got .flake { background: #fff; color: #000; }
+  .ny b { display: block; font-size: 14px; }
+  .ny small { display: block; color: #a1a1aa; font-size: 12px; }
+  .steps { display: flex; gap: 5px; margin-top: 7px; }
+  .steps em { width: 22px; height: 4px; border-radius: 4px; background: #ffffff2e; }
+  .steps em.on { background: #fff; }
 
   .dir { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; color: #fff; text-decoration: none; }
   .dir .ph { width: 48px; height: 48px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #ffffff12; color: #8c8c96; }
