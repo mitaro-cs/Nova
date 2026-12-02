@@ -1,12 +1,15 @@
 <script lang="ts">
   import { motionOn } from '$lib/motion';
   import { logoBox, logoPaths } from './introLogo';
+  import { holidayOn, pauseWish } from '$lib/holiday.svelte';
 
   // Заставка при входе - «Тушь» (выбор владельца 25.11, сцена 4 из шести): знак Nova проступает живым пятном, как капля
   // туши в воде, - края растекаются по мягкому шуму слева направо, пятно заполняет знак до конца; затем подпись NOVA и
   // сцена растворяется в приложение. Без звука (звуки владелец не одобрил). Знак - тот же `/logo.svg` (в сборку не
   // входит); не загрузился - заставки нет. Раз за сессию вкладки; анимации выключены или автотест - сразу приложение.
   // Клики не держит (pointer-events: none).
+  // Новогодний сезон (02.12.2026, просьба владельца «простая красивая анимация, снег оставь»): знак не растекается тушью, а
+  // плавно проступает и чуть поднимается; всю заставку идёт снег, под NOVA - «С наступающим» / «С Новым годом».
   const KEY = 'nova-intro';
   const REVEAL = 2.1;
   const TOTAL = 3.6;
@@ -15,6 +18,8 @@
   let canvas = $state<HTMLCanvasElement>();
   let word = $state<HTMLParagraphElement>();
   let d = '';
+  const festive = holidayOn();
+  const wish = pauseWish();
   let box = { w: 100, h: 50.91 };
 
   $effect(() => {
@@ -75,10 +80,46 @@
     };
     fit();
     addEventListener('resize', fit);
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const flakes = festive
+      ? Array.from({ length: 90 }, () => {
+          const z = rnd();
+          return { x: rnd(), y: rnd() * 1.2 - 0.2, r: 0.6 + z * 2.2, s: 0.04 + z * 0.09, dx: (rnd() - 0.5) * 0.03, o: 0.25 + z * 0.6, ph: rnd() * 6 };
+        })
+      : [];
     const t0 = performance.now();
     let raf = 0;
     const tick = (now: number) => {
       const t = (now - t0) / 1000;
+      if (festive) {
+        // Знак проступает за 1,3 с и поднимается на 10 px (плавный выход), снег - с первой секунды.
+        const p = Math.min(1, Math.max(0, (t - 0.15) / 1.3));
+        const e = 1 - Math.pow(1 - p, 3);
+        const k = cv.width / innerWidth;
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.globalAlpha = p * p * (3 - 2 * p);
+        const sc = 0.97 + 0.03 * e;
+        ctx.save();
+        ctx.translate(geo.x + geo.w / 2, geo.y + geo.h / 2 + 10 * k * (1 - e));
+        ctx.scale(sc, sc);
+        ctx.drawImage(shape, -geo.w / 2, -geo.h / 2, geo.w, geo.h);
+        ctx.restore();
+        ctx.fillStyle = '#fff';
+        for (const f of flakes) {
+          const y = ((f.y + t * f.s) % 1.25) - 0.1;
+          const x = f.x + f.dx * t + Math.sin(t * 0.8 + f.ph) * 0.006;
+          ctx.globalAlpha = f.o * Math.min(1, t / 0.5);
+          ctx.beginPath();
+          ctx.arc(x * cv.width, y * cv.height, f.r * k, 0, 7);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (t > TOTAL - 0.6 && !leaving) leaving = true;
+        if (t < TOTAL) raf = requestAnimationFrame(tick);
+        else show = false;
+        return;
+      }
       const q = Math.min(1, Math.max(0, (t - 0.1) / (REVEAL - 0.1)));
       const front = -0.05 + 1.2 * (1 - (1 - q) * (1 - q));
       for (let j = 0; j < ROWS; j++)
@@ -132,7 +173,7 @@
 {#if show}
   <div class="intro" class:leaving aria-hidden="true">
     <canvas bind:this={canvas}></canvas>
-    <p class="word" bind:this={word}>NOVA</p>
+    <p class="word" bind:this={word}>NOVA{#if festive}<small>{wish}</small>{/if}</p>
   </div>
 {/if}
 
@@ -168,6 +209,21 @@
     text-align: center;
     opacity: 0;
     animation: word 0.8s ease-out 2s both;
+  }
+  .word small {
+    display: block;
+    margin: 14px 0 0 calc(-0.42em / 0.72);
+    font-size: 0.72em;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    opacity: 0.7;
+    animation: wish 0.7s ease-out 0.45s both;
+  }
+  @keyframes wish {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
   @keyframes word {
     from {
