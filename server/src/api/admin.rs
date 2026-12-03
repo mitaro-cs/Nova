@@ -1344,6 +1344,8 @@ pub struct AccessBody {
     mode: String,
     subdomain: Option<String>,
     url: Option<String>,
+    /// tuna.am: ключ API из кабинета (https://my.tuna.am/api_keys).
+    key: Option<String>,
 }
 
 pub async fn set_access(State(app): State<Arc<App>>, _m: Manager, Json(b): Json<AccessBody>) -> Out {
@@ -1358,6 +1360,21 @@ pub async fn set_access(State(app): State<Arc<App>>, _m: Manager, Json(b): Json<
                 app.db.set_setting("access.fx.sub", &s)?;
             } else if app.db.setting_or("access.fx.sub", "").is_empty() {
                 app.db.set_setting("access.fx.sub", &crate::access::suggest_subdomain())?;
+            }
+        }
+        "tuna" => {
+            if let Some(k) = b.key.as_deref().map(str::trim).filter(|k| !k.is_empty()) {
+                if k.len() < 10 || k.len() > 200 || k.chars().any(char::is_whitespace) {
+                    return Err(ApiError::bad("token", "Вставьте ключ API из кабинета tuna целиком"));
+                }
+                if app.db.setting_or("access.tuna.key", "") != k {
+                    // Другой аккаунт - другой постоянный адрес: узнаем заново.
+                    app.db.set_setting("access.tuna.sub", "")?;
+                    app.db.set_setting("access.tuna.url", "")?;
+                }
+                app.db.set_setting("access.tuna.key", k)?;
+            } else if app.db.setting_or("access.tuna.key", "").is_empty() {
+                return Err(ApiError::bad("token", "Вставьте ключ API из кабинета tuna"));
             }
         }
         "custom" => {
@@ -1407,6 +1424,11 @@ pub async fn cloudpub_login(State(app): State<Arc<App>>, _m: Manager, Json(b): J
 
 pub async fn cloudpub_logout(State(app): State<Arc<App>>, _m: Manager) -> Out {
     Access::cp_logout(&app).await;
+    Ok(Json(json!(app.access.view(&app))))
+}
+
+pub async fn tuna_logout(State(app): State<Arc<App>>, _m: Manager) -> Out {
+    Access::tuna_logout(&app);
     Ok(Json(json!(app.access.view(&app))))
 }
 

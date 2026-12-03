@@ -260,6 +260,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/admin/access/logout", post(admin::access_logout))
         .route("/api/admin/access/cloudpub/login", post(admin::cloudpub_login))
         .route("/api/admin/access/cloudpub/logout", post(admin::cloudpub_logout))
+        .route("/api/admin/access/tuna/logout", post(admin::tuna_logout))
         .fallback(crate::web::spa)
         .layer(axum::middleware::from_fn(crate::web::headers))
         .layer(

@@ -4,7 +4,7 @@
   import Icon from '$lib/ui/Icon.svelte';
 
   interface View {
-    mode: 'lan' | 'cloudpub' | 'fxtunnel' | 'custom';
+    mode: 'lan' | 'cloudpub' | 'fxtunnel' | 'tuna' | 'custom';
     state: string;
     message: string | null;
     publicUrl: string | null;
@@ -12,6 +12,8 @@
     subdomain: string;
     fxLoggedIn: boolean;
     cpLoggedIn: boolean;
+    tunaKey: boolean;
+    tunaSub: string;
     login: { code: string; url: string; expiresAt: number } | null;
     customUrl: string;
   }
@@ -27,6 +29,11 @@
   let cpPass = $state('');
   let cpToken = $state('');
   let cpByToken = $state(false);
+  // tuna.am: ключ API из кабинета (вход по почте tuna делает в браузере - нам нужен только ключ).
+  let tunaKey = $state('');
+  // Выбрали tuna, а ключа ещё нет: карточка с полем открыта, хотя сервер пока в прежнем режиме (опрос раз в 2,5 с её не
+  // закрывает).
+  let tunaOpen = $state(false);
 
   function load() {
     api<View>('/api/admin/access').then((x) => {
@@ -46,9 +53,16 @@
 
   async function set(mode: View['mode']) {
     error = '';
+    if (mode !== 'tuna') tunaOpen = false;
     busy = true;
     try {
-      v = await put<View>('/api/admin/access', { mode, subdomain: mode === 'fxtunnel' && sub ? sub : undefined, url: mode === 'custom' ? custom : undefined });
+      v = await put<View>('/api/admin/access', {
+        mode,
+        subdomain: mode === 'fxtunnel' && sub ? sub : undefined,
+        url: mode === 'custom' ? custom : undefined,
+        key: mode === 'tuna' && tunaKey.trim() ? tunaKey.trim() : undefined,
+      });
+      if (mode === 'tuna') tunaKey = '';
     } catch (x) {
       error = errorText(x);
     } finally {
@@ -82,6 +96,17 @@
     }
   }
 
+  // Включить tuna можно и без ключа: карточка откроется с полем для него (сервер ответит «вставьте ключ»).
+  function pickTuna() {
+    if (v?.tunaKey) return set('tuna');
+    error = '';
+    tunaOpen = true;
+  }
+
+  async function tunaLogout() {
+    v = await post<View>('/api/admin/access/tuna/logout').catch(() => v);
+  }
+
   async function cpLogout() {
     v = await post<View>('/api/admin/access/cloudpub/logout').catch(() => v);
   }
@@ -105,22 +130,27 @@
 {#if v}
   {#if error}<p class="error">{error}</p>{/if}
   <div class="modes">
-    <button class="mode card" class:on={v.mode === 'lan'} onclick={() => set('lan')} disabled={busy}>
+    <button class="mode card" class:on={v.mode === 'lan' && !tunaOpen} onclick={() => set('lan')} disabled={busy}>
       <Icon name="home" size={22} />
       <b>Только дома</b>
       <span class="muted">Смотрят те, кто подключён к вашему Wi-Fi</span>
     </button>
-    <button class="mode card" class:on={v.mode === 'cloudpub'} onclick={() => set('cloudpub')} disabled={busy}>
+    <button class="mode card" class:on={v.mode === 'cloudpub' && !tunaOpen} onclick={() => set('cloudpub')} disabled={busy}>
       <Icon name="globe" size={22} />
       <b>Ссылка для всех <small class="rec">рекомендуем</small></b>
       <span class="muted">CloudPub: бесплатная постоянная ссылка https://….cloudpub.ru - открывается в России с VPN и без</span>
     </button>
-    <button class="mode card" class:on={v.mode === 'fxtunnel'} onclick={() => set('fxtunnel')} disabled={busy}>
+    <button class="mode card" class:on={v.mode === 'fxtunnel' && !tunaOpen} onclick={() => set('fxtunnel')} disabled={busy}>
       <Icon name="globe" size={22} />
       <b>fxTunnel</b>
       <span class="muted">Запасной бесплатный туннель: свой адрес https://….fxtun.ru</span>
     </button>
-    <button class="mode card" class:on={v.mode === 'custom'} onclick={() => set('custom')} disabled={busy || !custom}>
+    <button class="mode card" class:on={v.mode === 'tuna' || tunaOpen} onclick={pickTuna} disabled={busy}>
+      <Icon name="globe" size={22} />
+      <b>tuna.am</b>
+      <span class="muted">Ещё один российский туннель: свой постоянный адрес https://….ru.tuna.am бесплатно</span>
+    </button>
+    <button class="mode card" class:on={v.mode === 'custom' && !tunaOpen} onclick={() => set('custom')} disabled={busy || !custom}>
       <Icon name="link" size={22} />
       <b>Свой адрес</b>
       <span class="muted">Если на роутере проброшен порт или есть свой домен</span>
@@ -190,6 +220,29 @@
           <button type="button" class="btn sm ghost" onclick={() => post('/api/admin/access/logout').then(load)}>Выйти из fxTunnel</button>
         </form>
       {/if}
+    </div>
+  {/if}
+
+  {#if v.mode === 'tuna' || tunaOpen}
+    {@const here = v.mode === 'tuna'}
+    <div class="card pane">
+      <h3>tuna.am <span class="st {here ? v.state : 'needs_login'}">{here ? (STATE[v.state] ?? v.state) : STATE.needs_login}</span></h3>
+      {#if here && v.message}<p class="muted">{v.message}</p>{/if}
+      {#if here && v.publicUrl}
+        <div class="url"><code>{v.publicUrl}</code><button class="btn sm primary" onclick={() => copy(v!.publicUrl!)}><Icon name={copied === v.publicUrl ? 'check' : 'copy'} size={14} /> Копировать</button></div>
+        <p class="muted small">Адрес постоянный - его выдаёт tuna вашему аккаунту. При первом заходе зритель один раз увидит страницу tuna «сайт открыт через туннель» - так устроен бесплатный тариф.</p>
+      {/if}
+      {#if !v.tunaKey}
+        <p>Зарегистрируйтесь на <a href="https://tuna.am" target="_blank" rel="noopener noreferrer">tuna.am</a> (бесплатно), создайте ключ API в <a href="https://my.tuna.am/api_keys" target="_blank" rel="noopener noreferrer">кабинете</a> и вставьте его сюда - дальше адрес поднимается сам при каждом запуске.</p>
+      {/if}
+      <form class="sub" onsubmit={(e) => (e.preventDefault(), set('tuna'))}>
+        <label class="field">
+          <span>{v.tunaKey ? 'Новый ключ API (если меняли)' : 'Ключ API tuna'}</span>
+          <input class="input" bind:value={tunaKey} autocomplete="off" placeholder="tak_…" />
+        </label>
+        <button class="btn sm primary" disabled={busy || (!tunaKey.trim() && !v.tunaKey)}>{v.tunaKey ? 'Подключить' : 'Сохранить и подключить'}</button>
+        {#if v.tunaKey}<button type="button" class="btn sm ghost" onclick={tunaLogout}>Выйти из tuna</button>{/if}
+      </form>
     </div>
   {/if}
 

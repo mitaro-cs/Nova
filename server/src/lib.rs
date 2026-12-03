@@ -35,6 +35,7 @@ pub mod stream;
 pub mod taste;
 pub mod themes;
 pub mod totp;
+pub mod tuna;
 pub mod util;
 pub mod video_health;
 pub mod video_search;

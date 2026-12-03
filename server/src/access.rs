@@ -4,6 +4,8 @@
 //!   белый IP не нужен). Клиент скачивается с GitHub и сверяется по SHA-256;
 //! - `cloudpub` - бесплатный российский туннель CloudPub (`https://имя.cloudpub.ru`): связь по
 //!   HTTPS на 443, поэтому работает и с VPN, и без; адрес постоянный, выдаёт сервис;
+//! - `tuna` - российский туннель tuna.am (`https://<имя>.ru.tuna.am`, один постоянный адрес на аккаунт бесплатно,
+//!   вход ключом API; запасной, если CloudPub не открывается из мобильной сети, `tuna.rs`);
 //! - `custom` - свой адрес (проброс порта на роутере, свой домен).
 
 use crate::App;
@@ -31,6 +33,8 @@ const FX_SHA256: &[(&str, &str)] = &[
     ("windows-amd64", "b0ba043d6a86271244b430573f3d61d6184ab129d32951126fa77bc6ebf25b2a"),
 ];
 const BACKOFF: &[u64] = &[5, 15, 30, 60, 120];
+/// Внутренний знак `run_tuna_once`: узнали постоянный адрес - перезапуск сразу.
+const TUNA_GOT_SUB: &str = "\u{0}tuna-sub";
 
 static HTTPS_URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"HTTPS:\s*(https://\S+)").unwrap());
 static ANSI: LazyLock<Regex> = LazyLock::new(|| Regex::new("\u{1b}\\[[0-9;?]*[A-Za-z]").unwrap());
@@ -62,6 +66,9 @@ pub struct AccessView {
     pub subdomain: String,
     pub fx_logged_in: bool,
     pub cp_logged_in: bool,
+    /// tuna.am: ключ API сохранён; постоянный адрес аккаунта (имя выдаёт tuna, узнаём из клиента).
+    pub tuna_key: bool,
+    pub tuna_sub: String,
     pub login: Option<LoginView>,
     pub custom_url: String,
 }
@@ -117,6 +124,10 @@ impl Access {
             public_url: match mode.as_str() {
                 "custom" if !custom.is_empty() => Some(custom.clone()),
                 "fxtunnel" => i.url.clone(),
+                "tuna" => i.url.clone().or_else(|| {
+                    let saved = app.db.setting_or("access.tuna.url", "");
+                    (!saved.is_empty()).then_some(saved)
+                }),
                 "cloudpub" => i.url.clone().or_else(|| {
                     let saved = app.db.setting_or("access.cp.url", "");
                     (!saved.is_empty()).then_some(saved)
@@ -140,11 +151,13 @@ impl Access {
                     }
                 }
             },
-            message: if matches!(mode.as_str(), "fxtunnel" | "cloudpub") { i.message.clone() } else { None },
+            message: if matches!(mode.as_str(), "fxtunnel" | "cloudpub" | "tuna") { i.message.clone() } else { None },
             lan_url: lan_ip().map(|ip| format!("http://{ip}:{}", app.ports.0)),
             subdomain: app.db.setting_or("access.fx.sub", ""),
             fx_logged_in: !app.db.setting_or("access.fx.token", "").is_empty(),
             cp_logged_in: crate::cloudpub::CloudPub::new(&app.data).logged_in(),
+            tuna_key: !app.db.setting_or("access.tuna.key", "").is_empty(),
+            tuna_sub: app.db.setting_or("access.tuna.sub", ""),
             login: i.login.clone().filter(|l| l.expires_at > now_ms()),
             custom_url: custom,
             mode,
@@ -193,6 +206,9 @@ impl Access {
             }
             "cloudpub" => {
                 tokio::spawn(async move { Self::run_cp(a, r#gen).await });
+            }
+            "tuna" => {
+                tokio::spawn(async move { Self::run_tuna(a, r#gen).await });
             }
             _ => {}
         }
@@ -559,6 +575,180 @@ impl Access {
         }
         let _ = std::fs::remove_file(cp.conf());
         let _ = app.db.set_setting("access.cp.url", "");
+        Access::restart(app);
+    }
+
+    // ---------- tuna.am ----------
+
+    async fn run_tuna(app: Arc<App>, r#gen: u64) {
+        let tuna = crate::tuna::Tuna::new(&app.data);
+        let mut failures = 0usize;
+        loop {
+            let key = app.db.setting_or("access.tuna.key", "");
+            if key.is_empty() {
+                app.access.set(
+                    &app,
+                    r#gen,
+                    "needs_login",
+                    Some("Вставьте ключ API из кабинета tuna - это бесплатно".into()),
+                    Some(None),
+                );
+                return;
+            }
+            let started = tokio::time::Instant::now();
+            let err = match Self::run_tuna_once(&app, r#gen, &tuna, &key).await {
+                Ok(e) => e,
+                Err(e) => e.to_string(),
+            };
+            if !app.access.current(r#gen) {
+                return;
+            }
+            // Узнали постоянный адрес аккаунта - сразу перезапуск уже с ним.
+            if err == TUNA_GOT_SUB {
+                failures = 0;
+                continue;
+            }
+            if started.elapsed() >= Duration::from_secs(60) {
+                failures = 0;
+            }
+            if crate::tuna::AUTH_ERROR.is_match(&err) {
+                app.access.set(
+                    &app,
+                    r#gen,
+                    "needs_login",
+                    Some("tuna не принял ключ API - вставьте новый из кабинета".into()),
+                    Some(None),
+                );
+                return;
+            }
+            let msg = if crate::tuna::TAKEN_ERROR.is_match(&err) {
+                let _ = app.db.set_setting("access.tuna.sub", "");
+                "Этот адрес tuna принадлежит другому аккаунту - узнаём адрес вашего".to_string()
+            } else if err.is_empty() {
+                "Связь с tuna прервалась - переподключаемся".to_string()
+            } else {
+                format!("tuna: {err} - переподключаемся")
+            };
+            app.access.set(&app, r#gen, "retrying", Some(msg), Some(None));
+            let delay = BACKOFF[failures.min(BACKOFF.len() - 1)];
+            failures += 1;
+            tokio::select! {_=tokio::time::sleep(Duration::from_secs(delay))=>{},_=app.access.stop.notified()=>{}}
+            if !app.access.current(r#gen) {
+                return;
+            }
+        }
+    }
+
+    /// Один запуск клиента tuna. Постоянный адрес аккаунта неизвестен - запуск без него: клиент сам подскажет
+    /// `--subdomain=<имя>`, запоминаем и перезапускаем с ним (адрес больше не меняется).
+    async fn run_tuna_once(app: &Arc<App>, r#gen: u64, tuna: &crate::tuna::Tuna, key: &str) -> anyhow::Result<String> {
+        if !tuna.installed() {
+            app.access.set(app, r#gen, "starting", Some("Скачиваем клиент tuna…".into()), None);
+        }
+        let bin = tuna.ensure(&app.http).await?;
+        if !app.access.current(r#gen) {
+            return Ok(String::new());
+        }
+        let sub = app.db.setting_or("access.tuna.sub", "");
+        app.access.set(app, r#gen, "starting", Some("Подключаемся к tuna…".into()), None);
+        kill_stale(&tuna.pid_file(), "tuna");
+        let mut cmd = crate::library::probe::command(&bin);
+        cmd.args(["http", &app.ports.0.to_string(), "--location=ru", "--inspect=false", "--log=stdout"]);
+        if !sub.is_empty() {
+            cmd.arg(format!("--subdomain={sub}"));
+        }
+        let mut child = cmd
+            .env("TUNA_API_KEY", key)
+            .env("TUNA_TUI", "0")
+            .env("NONINTERACTIVE", "1")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .stdin(Stdio::null())
+            .spawn()?;
+        if let Some(pid) = child.id() {
+            let _ = std::fs::write(tuna.pid_file(), pid.to_string());
+        }
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(128);
+        for out in [
+            child.stdout.take().map(|s| Box::new(s) as Box<dyn tokio::io::AsyncRead + Unpin + Send>),
+            child.stderr.take().map(|s| Box::new(s) as Box<dyn tokio::io::AsyncRead + Unpin + Send>),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let tx = tx.clone();
+            tokio::spawn(async move {
+                let mut lines = BufReader::new(out).lines();
+                while let Ok(Some(l)) = lines.next_line().await {
+                    let _ = tx.send(ANSI.replace_all(&l, "").trim().chars().take(1024).collect()).await;
+                }
+            });
+        }
+        drop(tx);
+        let mut last_err = String::new();
+        let mut url: Option<String> = None;
+        let mut online = false;
+        let mut logs_open = true;
+        let mut misses = 0u32;
+        let mut check = tokio::time::interval(Duration::from_secs(15));
+        let result = loop {
+            tokio::select! {
+                line = rx.recv(), if logs_open => match line {
+                    Some(l) => {
+                        if crate::tuna::TAKEN_ERROR.is_match(&l) || crate::tuna::AUTH_ERROR.is_match(&l) {
+                            break l.chars().take(200).collect::<String>();
+                        }
+                        if sub.is_empty()
+                            && let Some(c) = crate::tuna::FREE_SUB.captures(&l) {
+                                let _ = app.db.set_setting("access.tuna.sub", &c[1]);
+                                break TUNA_GOT_SUB.to_string();
+                            }
+                        if let Some(m) = crate::tuna::URL.find(&l) {
+                            let u = m.as_str().to_string();
+                            if sub.is_empty() || u.starts_with(&format!("https://{sub}.")) {
+                                let _ = app.db.set_setting("access.tuna.url", &u);
+                                app.access.set(app, r#gen, "starting", Some("Проверяем адрес tuna…".into()), Some(Some(u.clone())));
+                                url = Some(u);
+                            }
+                        } else if l.to_lowercase().contains("error") {
+                            last_err = l.chars().take(200).collect();
+                        }
+                    }
+                    None => logs_open = false,
+                },
+                _ = child.wait() => break last_err.clone(),
+                _ = app.access.stop.notified() => {},
+                _ = check.tick() => if let Some(u) = &url {
+                    // Свой сайт отвечает через туннель (метка `X-Fsfy`); заголовок пропускает страницу-предупреждение
+                    // бесплатного тарифа tuna.
+                    let alive = app.http.get(format!("{u}/api/site")).header("tuna-skip-browser-warning", "1")
+                        .timeout(Duration::from_secs(6)).send().await
+                        .is_ok_and(|r| r.status().is_success() && r.headers().get("x-fsfy").is_some_and(|v| v == "1"));
+                    if alive { misses = 0; online = true; app.access.set(app, r#gen, "online", None, Some(Some(u.clone()))); }
+                    else {
+                        misses += 1;
+                        if (online && misses >= 2) || misses >= 3 {
+                            app.access.set(app, r#gen, "retrying", Some("Восстанавливаем соединение; адрес сохранён".into()), Some(Some(u.clone())));
+                        }
+                        if misses >= 6 { break "Проверка соединения не прошла; перезапускаем клиент".into(); }
+                    }
+                },
+            }
+            if !app.access.current(r#gen) {
+                break String::new();
+            }
+        };
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+        let _ = std::fs::remove_file(tuna.pid_file());
+        Ok(result)
+    }
+
+    /// Забыть ключ и адрес tuna (выход).
+    pub fn tuna_logout(app: &Arc<App>) {
+        for k in ["access.tuna.key", "access.tuna.sub", "access.tuna.url"] {
+            let _ = app.db.set_setting(k, "");
+        }
         Access::restart(app);
     }
 

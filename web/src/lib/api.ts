@@ -11,12 +11,16 @@ export class ApiError extends Error {
   }
 }
 
+const TUNA = typeof location !== 'undefined' && location.hostname.endsWith('.tuna.am');
+
 const AUTH_PAGES = ['/login', '/join', '/register', '/forgot-password', '/reset-password', '/verify-email'];
 
 export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown; headersReceived?: (headers: Headers) => void } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const method = (init.method ?? 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') headers.set('x-fsfy', '1');
+  // Через туннель tuna.am (бесплатный тариф) запросы без этого заголовка браузерам отдают страницу-предупреждение.
+  if (TUNA) headers.set('tuna-skip-browser-warning', '1');
   let body = init.body;
   if (init.json !== undefined) {
     headers.set('content-type', 'application/json');
